@@ -94,7 +94,25 @@ class SearchMixin:
             start = end
         return matches
 
-    def _update_search_highlights(self):
+    def refresh_search(self):
+        """Arama cubugu aciksa, metin duzenlendikten sonra eslesmeleri yeniden
+        hesaplar (eski konumlar kaymis olur). Mevcut eslesme sirasi korunur ve
+        yazarken gorunum eslesmeye kaydirilmaz."""
+        if self.search_frame is None or not self.search_frame.winfo_ismapped():
+            return
+        query = self.search_entry.get()
+        if not query:
+            return
+        previous = self._search_current_idx
+        self._search_matches = self._find_all_matches(query)
+        if self._search_matches:
+            self._search_current_idx = min(max(previous, 0), len(self._search_matches) - 1)
+        else:
+            self._search_current_idx = -1
+        self._update_search_highlights(scroll=False)
+        self._update_search_count_label()
+
+    def _update_search_highlights(self, scroll=True):
         self.text_area.tag_remove("search_match", "1.0", "end")
         self.text_area.tag_remove("search_current", "1.0", "end")
         for start, end in self._search_matches:
@@ -103,7 +121,8 @@ class SearchMixin:
             cur_start, cur_end = self._search_matches[self._search_current_idx]
             self.text_area.tag_add("search_current", cur_start, cur_end)
             self.text_area.tag_raise("search_current")
-            self.text_area.see(cur_start)
+            if scroll:
+                self.text_area.see(cur_start)
 
     def _update_search_count_label(self):
         if not self._search_matches:

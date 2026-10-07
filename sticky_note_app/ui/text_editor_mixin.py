@@ -3,12 +3,21 @@ vurgulama. Orijinal dosyadaki ilgili metodlarin BIREBIR AYNI tasinmis hali
 (Faz 1'de eklenen Ctrl+Shift+Z duzeltmesi, Ctrl+X gorsel korumasi ve
 Shift+Tab/coklu satir girinti burada, degismeden duruyor).
 """
-import os
+import bisect
 import re
 import webbrowser
 import tkinter as tk
 
-from PIL import Image, ImageTk
+from ..storage.links import find_links
+
+SAVE_DEBOUNCE_MS = 400
+
+# Icerigi degistirmeyen tuslar: gezinti ve degistiriciler.
+NON_EDITING_KEYSYMS = frozenset({
+    "Left", "Right", "Up", "Down", "Home", "End", "Prior", "Next",
+    "Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R",
+    "Caps_Lock", "Num_Lock", "Scroll_Lock", "Escape", "Insert", "Win_L", "Win_R",
+})
 
 
 class TextEditorMixin:
@@ -53,7 +62,10 @@ class TextEditorMixin:
 
         self.text_area.bind("<<Paste>>", self.on_paste)
         self.text_area.bind("<<Cut>>", self.on_cut)
-        self.text_area.bind("<KeyRelease>", self.on_key_release)
+        # Akilli kaydetme: <KeyRelease> yerine icerik gercekten degistiginde
+        # tetiklenen <<Modified>> kullanilir (ok tuslari, Ctrl vb. diske
+        # yazmaz; menuden/IME ile yapilan degisiklikler de yakalanir).
+        self.text_area.bind("<<Modified>>", self.on_text_modified)
         self.text_area.bind("<MouseWheel>", self.on_mouse_wheel)
         self.app.bind_all("<Control-s>", lambda e: self.save_notes_with_message())
         self.app.bind_all("<Control-plus>", lambda e: self.zoom_step(1.1))
@@ -63,13 +75,27 @@ class TextEditorMixin:
 
     def highlight_links(self):
         self.text_area.tag_remove("hyperlink", "1.0", "end")
-        text = self.text_area.get("1.0", "end")
-        url_pattern = r'(https?://[^\s<>"]+|www\.[^\s<>"]+)'
 
-        for match in re.finditer(url_pattern, text):
-            start_idx = f"1.0 + {match.start()} chars"
-            end_idx = f"1.0 + {match.end()} chars"
-            self.text_area.tag_add("hyperlink", start_idx, end_idx)
+        # text_area.get() gomulu gorselleri saymaz ama Tk indeksleri her
+        # gorseli 1 karakter sayar; bu yuzden duz metin ofsetlerini, dump()
+        # ile elde edilen metin parcalarinin gercek Tk indekslerine esliyoruz.
+        chunks = []  # (duz_metin_baslangic_ofseti, tk_indeksi)
+        parts = []
+        offset = 0
+        for key, value, index in self.text_area.dump("1.0", "end-1c", text=True):
+            chunks.append((offset, index))
+            parts.append(value)
+            offset += len(value)
+        if not parts:
+            return
+
+        def to_index(plain_offset):
+            pos = bisect.bisect_right(chunks, (plain_offset, "￿")) - 1
+            start_offset, tk_index = chunks[pos]
+            return f"{tk_index}+{plain_offset - start_offset}c"
+
+        for start, end in find_links("".join(parts)):
+            self.text_area.tag_add("hyperlink", to_index(start), to_index(end))
 
     def open_link(self, event):
         click_index = self.text_area.index(f"@{event.x},{event.y}")
@@ -83,10 +109,28 @@ class TextEditorMixin:
                 break
         return "break"
 
-    def on_key_release(self, event):
+    def on_text_modified(self, event=None):
+        # <<Modified>> sadece False->True gecisinde tetiklenir; sonraki
+        # degisiklikleri de yakalamak icin bayrak hemen sifirlanir.
+        if not self.text_area.edit_modified():
+            return
+        self.text_area.edit_modified(False)
+        self.schedule_save()
+
+    def schedule_save(self, delay_ms=SAVE_DEBOUNCE_MS):
+        """Kaydetme + baglanti vurgulama + arama yenilemeyi geciktirir;
+        art arda gelen degisikliklerde sayac sifirlanir (debounce)."""
         if self._save_job:
             self.app.after_cancel(self._save_job)
-        self._save_job = self.app.after(400, self.auto_save_and_highlight)
+        self._save_job = self.app.after(delay_ms, self.auto_save_and_highlight)
+
+    def on_key_release(self, event=None):
+        """Duzenleme komutlarinin (Ctrl+Backspace, Tab, satir silme...)
+        sonunda cagrilir. Gezinti/degistirici tuslari icerigi degistirmez,
+        bu yuzden olay verilmisse ve bu tuslardan biriyse kaydetme planlanmaz."""
+        if event is not None and getattr(event, "keysym", None) in NON_EDITING_KEYSYMS:
+            return
+        self.schedule_save()
 
     def on_ctrl_backspace(self, event):
         try:
@@ -282,31 +326,13 @@ class TextEditorMixin:
         self.text_area.config(font=("Segoe UI", new_font_size))
 
         for img_name, info in list(self.image_info.items()):
-            tag_name = info["tag"]
-            ranges = self.text_area.tag_ranges(tag_name)
+            ranges = self.text_area.tag_ranges(info["tag"])
             if not ranges:
                 continue
-
-            filename = info["filename"]
-            img = self.image_cache.get(filename)
-            if not img:
-                img_path = os.path.join(self.IMG_DIR, filename)
-                if os.path.exists(img_path):
-                    try:
-                        img = Image.open(img_path).convert("RGBA")
-                        self.image_cache[filename] = img
-                    except Exception:
-                        self.logger.exception(f"Zoom sirasinda gorsel acilamadi: {img_path}")
-                        img = None
-
-            if img:
-                total_scale = info["scale"] * self.zoom_level
-                new_width = max(20, int(info["base_width"] * total_scale))
-                new_height = max(20, int(info["base_height"] * total_scale))
-
-                img_resized = img.resize((new_width, new_height), Image.Resampling.LANCZOS)
-                photo = ImageTk.PhotoImage(img_resized)
-
-                self.global_images[img_name] = photo
-                # Tkinter icin index olarak etiket baslangici verilir
-                self.text_area.image_configure(ranges[0], image=photo)
+            img = self._load_image(info["filename"])
+            if img is None:
+                continue
+            photo = self._make_photo(img, info["base_width"], info["base_height"], info["scale"])
+            self.global_images[img_name] = photo
+            # Tkinter icin index olarak etiket baslangici verilir
+            self.text_area.image_configure(ranges[0], image=photo)

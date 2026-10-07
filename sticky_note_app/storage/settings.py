@@ -52,19 +52,20 @@ def _parse_geometry(value):
     return w, h, _offset(m.group(3)), _offset(m.group(4))
 
 
-def clamp_geometry(geometry, screen_w, screen_h):
-    """Pencereyi ekrana sigdirir: asiri buyukse kucultur, tamamen ekran
-    disinda kalmissa (monitor degisikligi vb.) gorunur bolgeye ceker. Cok
-    monitorlu kurulumdaki negatif konumlar yeterince gorunuyorsa korunur.
-    Gecersiz girdide varsayilan geometri doner."""
+def clamp_geometry(geometry, screen_w, screen_h, origin_x=0, origin_y=0):
+    """Pencereyi (sanal) ekrana sigdirir: asiri buyukse kucultur, tamamen
+    ekran disinda kalmissa (monitor degisikligi vb.) gorunur bolgeye ceker.
+    Cok monitorlu kurulumlarda (origin_x/origin_y negatif olabilir) ikincil
+    monitordeki konum yeterince gorunuyorsa korunur. Gecersiz girdide
+    varsayilan geometri doner."""
     parsed = _parse_geometry(geometry)
     if parsed is None:
         return DEFAULT_SETTINGS["geometry"]
     w, h, x, y = parsed
     w = max(MIN_WINDOW_W, min(w, screen_w))
     h = max(MIN_WINDOW_H, min(h, screen_h))
-    x = max(VISIBLE_MARGIN_X - w, min(x, screen_w - VISIBLE_MARGIN_X))
-    y = max(0, min(y, screen_h - VISIBLE_MARGIN_Y))
+    x = max(origin_x + VISIBLE_MARGIN_X - w, min(x, origin_x + screen_w - VISIBLE_MARGIN_X))
+    y = max(origin_y, min(y, origin_y + screen_h - VISIBLE_MARGIN_Y))
     return f"{w}x{h}+{x}+{y}"
 
 

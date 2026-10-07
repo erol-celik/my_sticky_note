@@ -36,18 +36,31 @@ class NotesMixin:
             if segment[0] == "image":
                 _, filename, scale = segment
                 img_path = os.path.join(self.IMG_DIR, filename)
-                if os.path.exists(img_path):
-                    self._insert_image(img_path, filename, scale, at_index="end-1c")
+                if os.path.exists(img_path) and self._insert_image(img_path, filename, scale, at_index="end-1c"):
+                    continue
+                # Gorsel dosyasi eksik/acilamiyorsa etiket duz metin olarak
+                # korunur; boylece sayfa kaydedilince [RESIM:...] referansi
+                # sessizce silinmez (dosya geri gelirse tekrar gorunur).
+                self.text_area.insert("end-1c", f"[RESIM:{filename}|{scale}]")
             else:
                 _, part = segment
                 self.text_area.insert("end-1c", part)
 
         self.highlight_links()
         self.text_area.edit_reset()
+        self.text_area.edit_modified(False)
 
     def show_temp_message(self, text):
+        # Onceki mesajin zamanlayicisi iptal edilir; yoksa eski zamanlayici
+        # yeni mesaji erken siler.
+        if getattr(self, "_message_job", None):
+            self.app.after_cancel(self._message_job)
         self.save_label.config(text=text)
-        self.app.after(1500, lambda: self.save_label.config(text=""))
+        self._message_job = self.app.after(1500, self._clear_temp_message)
+
+    def _clear_temp_message(self):
+        self._message_job = None
+        self.save_label.config(text="")
 
     def save_notes_with_message(self, event=None):
         self.save_notes()
@@ -76,5 +89,7 @@ class NotesMixin:
             self.show_temp_message("Kaydetme hatası!")
 
     def auto_save_and_highlight(self):
+        self._save_job = None
         self.save_notes()
         self.highlight_links()
+        self.refresh_search()

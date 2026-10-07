@@ -111,7 +111,11 @@ class PageMixin:
         old_file = os.path.join(self.DATA_DIR, f"{self.current_page}.txt")
         new_file = os.path.join(self.DATA_DIR, f"{new_name}.txt")
 
-        if os.path.exists(new_file):
+        # Windows'ta dosya sistemi buyuk/kucuk harfe duyarsizdir: "notlar" ->
+        # "NOTLAR" ayni dosyayi gosterir ve bu bir cakisma degil, gecerli bir
+        # yeniden adlandirmadir.
+        case_only_change = os.path.normcase(old_file) == os.path.normcase(new_file)
+        if os.path.exists(new_file) and not case_only_change:
             self.show_temp_message("Bu isimde sayfa var!")
             self.page_var.set(self.current_page)
             return "break"

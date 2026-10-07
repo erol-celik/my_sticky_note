@@ -1,5 +1,7 @@
+import gc
 import os
 import sys
+import time
 
 import pytest
 
@@ -15,22 +17,39 @@ def data_dir(tmp_path):
     return str(d)
 
 
+def make_app(base_dir, attempts=4):
+    """StickyNoteApp olusturur. Bu makinede Tk baslatmasi (init.tcl okuma)
+    nadiren ve rastgele basarisiz olabiliyor; ayni islem duz bir donguyle 300
+    kez denendiginde hic basarisiz olmadi, yani kod hatasi degil ortam
+    kaynakli. Bu yuzden testi atlamadan once kisa araliklarla tekrar denenir."""
+    import tkinter as tk
+    from sticky_note_app.app import StickyNoteApp
+
+    last = None
+    for _ in range(attempts):
+        try:
+            return StickyNoteApp(base_dir=str(base_dir))
+        except tk.TclError as exc:
+            last = exc
+            gc.collect()
+            time.sleep(0.3)
+    pytest.skip(f"Tk kullanilamiyor: {last}")
+
+
 @pytest.fixture
-def app(tmp_path, monkeypatch):
-    """Gercek StickyNoteApp, gecici dizinde. Global klavye hook'u devre disi,
-    mainloop calistirilmaz (testler update() ile ilerler)."""
-    tk = pytest.importorskip("tkinter")
+def no_global_hotkeys(monkeypatch):
     import keyboard
 
     monkeypatch.setattr(keyboard, "add_hotkey", lambda *a, **k: None)
     monkeypatch.setattr(keyboard, "unhook_all", lambda *a, **k: None, raising=False)
 
-    from sticky_note_app.app import StickyNoteApp
 
-    try:
-        instance = StickyNoteApp(base_dir=str(tmp_path))
-    except tk.TclError as exc:
-        pytest.skip(f"Tk kullanilamiyor: {exc}")
+@pytest.fixture
+def app(tmp_path, no_global_hotkeys):
+    """Gercek StickyNoteApp, gecici dizinde. Global klavye hook'u devre disi,
+    mainloop calistirilmaz (testler update() ile ilerler)."""
+    pytest.importorskip("tkinter")
+    instance = make_app(tmp_path)
     instance.app.update()
     yield instance
     try:

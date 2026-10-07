@@ -124,7 +124,9 @@ def test_missing_image_file_does_not_crash_load(app):
     with open(_page_path(app), "w", encoding="utf-8") as f:
         f.write("a[RESIM:yok.png|1.0]b")
     app.load_notes()
-    assert app.text_area.get("1.0", "end-1c") == "ab"
+    assert app.image_info == {}
+    # etiket gorunur metin olarak korunur (asagidaki teste bkz.)
+    assert app.text_area.get("1.0", "end-1c") == "a[RESIM:yok.png|1.0]b"
 
 
 def test_missing_image_is_not_lost_from_disk_text_on_resave(app):
@@ -133,7 +135,17 @@ def test_missing_image_is_not_lost_from_disk_text_on_resave(app):
         f.write("a[RESIM:yok.png|1.0]b")
     app.load_notes()
     app.save_notes()
-    assert "yok.png" in _read(_page_path(app))
+    assert _read(_page_path(app)) == "a[RESIM:yok.png|1.0]b"
+
+
+def test_missing_image_reappears_when_file_returns(app):
+    with open(_page_path(app), "w", encoding="utf-8") as f:
+        f.write("a[RESIM:geri.png|1.0]b")
+    app.load_notes()
+    app.save_notes()
+    _make_png(app, "geri.png")
+    app.load_notes()
+    assert len(app.image_info) == 1
 
 
 def test_link_highlight_after_image_is_on_the_link(app):
@@ -154,16 +166,13 @@ def test_link_highlight_excludes_trailing_period(app):
     assert app.text_area.get(r[0], r[1]) == "https://example.com/x"
 
 
-def test_corrupt_settings_do_not_prevent_startup(tmp_path, monkeypatch):
-    pytest.importorskip("tkinter")
-    import keyboard
-    monkeypatch.setattr(keyboard, "add_hotkey", lambda *a, **k: None)
+def test_corrupt_settings_do_not_prevent_startup(tmp_path, no_global_hotkeys):
+    from conftest import make_app
     data = tmp_path / "my_sticky_data"
     data.mkdir()
     (data / "settings.json").write_text(
         json.dumps({"zoom_level": "abc", "geometry": "bozuk", "last_page": 7}), encoding="utf-8")
-    from sticky_note_app.app import StickyNoteApp
-    a = StickyNoteApp(base_dir=str(tmp_path))
+    a = make_app(tmp_path)
     try:
         a.app.update()
         assert a.zoom_level == 1.0
@@ -171,13 +180,24 @@ def test_corrupt_settings_do_not_prevent_startup(tmp_path, monkeypatch):
         a.app.destroy()
 
 
-def test_close_saves_settings_and_text(tmp_path, monkeypatch):
-    pytest.importorskip("tkinter")
-    import keyboard
-    monkeypatch.setattr(keyboard, "add_hotkey", lambda *a, **k: None)
-    monkeypatch.setattr(keyboard, "unhook_all", lambda *a, **k: None, raising=False)
-    from sticky_note_app.app import StickyNoteApp
-    a = StickyNoteApp(base_dir=str(tmp_path))
+def test_offscreen_geometry_is_pulled_back(tmp_path, no_global_hotkeys):
+    from conftest import make_app
+    data = tmp_path / "my_sticky_data"
+    data.mkdir()
+    (data / "settings.json").write_text(
+        json.dumps({"geometry": "560x420+90000+90000"}), encoding="utf-8")
+    a = make_app(tmp_path)
+    try:
+        a.app.update()
+        assert a.app.winfo_x() < a.app.winfo_screenwidth()
+        assert a.app.winfo_y() < a.app.winfo_screenheight()
+    finally:
+        a.app.destroy()
+
+
+def test_close_saves_settings_and_text(tmp_path, no_global_hotkeys):
+    from conftest import make_app
+    a = make_app(tmp_path)
     a.text_area.insert("1.0", "kapanis")
     a.apply_zoom(1.5)
     a.close_app()

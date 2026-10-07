@@ -13,34 +13,54 @@ from PIL import Image, ImageTk, ImageGrab
 
 from ..platform_win.clipboard import copy_image_to_windows_clipboard
 from ..storage.image_cleanup import find_referenced_images, move_unused_images
+from ..storage.note_format import sanitize_scale
+
+
+MAX_BASE_IMAGE_SIZE = 450  # bir gorselin sayfadaki en buyuk kenari (olcek=1, zoom=1)
+MIN_IMAGE_PIXELS = 20
 
 
 class ImageMixin:
-    def _insert_image(self, img_path, filename, scale=1.0, at_index=None):
-        if filename not in self.image_cache:
-            try:
-                self.image_cache[filename] = Image.open(img_path).convert("RGBA")
-            except Exception:
-                self.logger.exception(f"Gorsel acilamadi: {img_path}")
-                return
+    def _load_image(self, filename):
+        """Gorseli onbellekten, yoksa diskten (IMG_DIR) yukler. Acilamazsa
+        None doner (hata loglanir)."""
+        img = self.image_cache.get(filename)
+        if img is not None:
+            return img
+        img_path = os.path.join(self.IMG_DIR, filename)
+        if not os.path.exists(img_path):
+            return None
+        try:
+            with Image.open(img_path) as opened:
+                img = opened.convert("RGBA")
+        except Exception:
+            self.logger.exception(f"Gorsel acilamadi: {img_path}")
+            return None
+        self.image_cache[filename] = img
+        return img
 
-        img = self.image_cache[filename]
+    def _make_photo(self, img, base_width, base_height, scale):
+        total_scale = scale * self.zoom_level
+        new_width = max(MIN_IMAGE_PIXELS, int(base_width * total_scale))
+        new_height = max(MIN_IMAGE_PIXELS, int(base_height * total_scale))
+        resized = img.resize((new_width, new_height), Image.Resampling.LANCZOS)
+        return ImageTk.PhotoImage(resized)
+
+    def _insert_image(self, img_path, filename, scale=1.0, at_index=None):
+        """Gorseli metne gomer. Basariliysa True, gorsel acilamazsa False doner."""
+        img = self._load_image(filename)
+        if img is None:
+            return False
         orig_width, orig_height = img.size
 
-        max_size = 450
-        if orig_width > max_size or orig_height > max_size:
-            ratio = min(max_size / orig_width, max_size / orig_height)
+        if orig_width > MAX_BASE_IMAGE_SIZE or orig_height > MAX_BASE_IMAGE_SIZE:
+            ratio = min(MAX_BASE_IMAGE_SIZE / orig_width, MAX_BASE_IMAGE_SIZE / orig_height)
             base_width = int(orig_width * ratio)
             base_height = int(orig_height * ratio)
         else:
             base_width, base_height = orig_width, orig_height
 
-        total_scale = scale * self.zoom_level
-        new_width = max(20, int(base_width * total_scale))
-        new_height = max(20, int(base_height * total_scale))
-        img_resized = img.resize((new_width, new_height), Image.Resampling.LANCZOS)
-
-        photo = ImageTk.PhotoImage(img_resized)
+        photo = self._make_photo(img, base_width, base_height, scale)
 
         insert_pos = at_index if at_index else self.text_area.index(tk.INSERT)
         img_name = self.text_area.image_create(insert_pos, image=photo)
@@ -62,6 +82,7 @@ class ImageMixin:
             "base_height": base_height,
             "tag": tag_name
         }
+        return True
 
     def on_paste(self, event):
         try:
@@ -71,15 +92,13 @@ class ImageMixin:
                 img_path = os.path.join(self.IMG_DIR, filename)
                 img.save(img_path, "PNG")
                 self.image_cache[filename] = img.convert("RGBA")
-                self._insert_image(img_path, filename, scale=1.0)
-                self.save_notes()
+                if self._insert_image(img_path, filename, scale=1.0):
+                    self.save_notes()
                 return "break"
         except Exception:
             self.logger.exception("Panodan resim yapistirilamadi")
 
-        if self._save_job:
-            self.app.after_cancel(self._save_job)
-        self._save_job = self.app.after(100, self.auto_save_and_highlight)
+        self.schedule_save(100)
 
     def _selection_contains_image(self, sel_first, sel_last):
         for info in self.image_info.values():
@@ -155,28 +174,12 @@ class ImageMixin:
         if not ranges:
             return
 
-        filename = info["filename"]
-        img = self.image_cache.get(filename)
-        if not img:
-            img_path = os.path.join(self.IMG_DIR, filename)
-            if os.path.exists(img_path):
-                try:
-                    img = Image.open(img_path).convert("RGBA")
-                    self.image_cache[filename] = img
-                except Exception:
-                    self.logger.exception(f"Yeniden boyutlandirmada gorsel acilamadi: {img_path}")
-                    img = None
-
-        if not img:
+        img = self._load_image(info["filename"])
+        if img is None:
             return
 
-        new_scale = 1.0 if reset else info["scale"] * factor
-        total_scale = new_scale * self.zoom_level
-        new_width = max(20, int(info["base_width"] * total_scale))
-        new_height = max(20, int(info["base_height"] * total_scale))
-
-        img_resized = img.resize((new_width, new_height), Image.Resampling.LANCZOS)
-        photo = ImageTk.PhotoImage(img_resized)
+        new_scale = 1.0 if reset else sanitize_scale(info["scale"] * factor)
+        photo = self._make_photo(img, info["base_width"], info["base_height"], new_scale)
 
         self.global_images[img_name] = photo
         self.text_area.image_configure(ranges[0], image=photo)
@@ -188,12 +191,19 @@ class ImageMixin:
         if not os.path.exists(img_path):
             return
 
+        try:
+            with Image.open(img_path) as opened:
+                img = opened.convert("RGBA")
+        except Exception:
+            self.logger.exception(f"Lightbox gorseli acilamadi: {img_path}")
+            self.show_temp_message("Görsel açılamadı")
+            return
+
         top = tk.Toplevel(self.app)
         top.overrideredirect(True)
         top.attributes("-topmost", True)
         top.configure(bg="#0F172A")
 
-        img = Image.open(img_path)
         screen_w = top.winfo_screenwidth()
         screen_h = top.winfo_screenheight()
 
@@ -240,9 +250,15 @@ class ImageMixin:
             filetypes=[("PNG Dosyaları", "*.png"), ("Tüm Dosyalar", "*.*")],
             initialfile=filename
         )
-        if dest:
+        if not dest:
+            return
+        try:
             shutil.copyfile(img_path, dest)
-            self.show_temp_message("Dışa Aktarıldı")
+        except OSError:
+            self.logger.exception(f"Gorsel disa aktarilamadi: {filename} -> {dest}")
+            self.show_temp_message("Dışa aktarma başarısız")
+            return
+        self.show_temp_message("Dışa Aktarıldı")
 
     def delete_image(self, img_name):
         info = self.image_info.get(img_name)

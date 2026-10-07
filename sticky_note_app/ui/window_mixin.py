@@ -5,7 +5,8 @@ cagirilma sirasi orijinal setup_gui() ile BIREBIR AYNI korundu.
 """
 import tkinter as tk
 
-from ..storage.settings import save_settings
+from ..platform_win.screen import virtual_screen
+from ..storage.settings import DEFAULT_SETTINGS, clamp_geometry, save_settings
 
 
 class WindowMixin:
@@ -16,9 +17,11 @@ class WindowMixin:
         self.app.overrideredirect(True)
         self.app.attributes("-topmost", True)
         self.app.attributes("-alpha", 0.95)
-        # Faz 4: kaydedilmis konum/boyut varsa geri yuklenir, yoksa eski
-        # sabit varsayilan kullanilir.
-        self.app.geometry(getattr(self, "_initial_geometry", "560x420+150+120"))
+        # Kaydedilmis konum/boyut geri yuklenir; monitor degisikligi vb. ile
+        # ekran disinda kalmissa gorunur bolgeye cekilir.
+        vx, vy, vw, vh = virtual_screen(self.app.winfo_screenwidth(), self.app.winfo_screenheight())
+        self.app.geometry(clamp_geometry(
+            getattr(self, "_initial_geometry", DEFAULT_SETTINGS["geometry"]), vw, vh, vx, vy))
         self.app.configure(bg=self.RENK_ALT)
 
         # Baslik Cubugu
