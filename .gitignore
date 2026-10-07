@@ -1,2 +1,12 @@
 # --- Personal data (user's real sticky notes, screenshots, backups) ---
 dist/my_sticky_data/
+
+# --- Build artifacts ---
+build/
+dist/
+*.log
+
+# --- Python ---
+__pycache__/
+*.pyc
+.pytest_cache/
