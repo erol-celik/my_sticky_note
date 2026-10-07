@@ -5,14 +5,17 @@ A lightweight, always-on-top desktop sticky-notes app for Windows, built with Py
 ## Features
 
 - Multiple notes ("pages"), each saved to its own plain-text file; every new note must be given a name (no generic "Sayfa 1" — the app asks for the first note's name on first launch)
-- Global hotkey (`Alt+"`) to show/hide the note window from anywhere
+- Global hotkey (default `Alt+"`, configurable from the menu) to show/hide the note window from anywhere
+- System tray icon; the close button hides the window to the tray, "Çıkış" quits; optional "start with Windows"
 - Paste and manage inline images directly in a note
-- In-note search with match highlighting and next/prev navigation
-- Automatic saving with periodic backups and safe (atomic) file writes
-- Page rename/delete with soft-delete (archived, not immediately erased)
+- In-note search (`Ctrl+F`) and search across all notes (`Ctrl+Shift+F`)
+- Automatic saving (only when text really changes) with periodic backups and safe (atomic) file writes
+- Restore older versions of a note and bring back deleted notes (soft-delete: nothing is erased)
+- Detects when a note is edited by another program and never silently overwrites it
+- Export a note together with its images to a folder, and import it on another machine (no zip, no cloud)
+- Sort notes by last modified or alphabetically; `Ctrl+N` creates a new note
 - Remembers window position, size, last opened page, and zoom level (an off-screen saved position is pulled back into view)
 - Single-instance: launching the app again brings the running window to the front instead of opening a second one that could overwrite your notes
-- Smart autosave: only saves when the text actually changes (not on arrow keys or modifiers)
 - Links are highlighted correctly even after inline images, and trailing punctuation is not part of the link (Ctrl+Click opens it)
 - Packaged as a single standalone `.exe` via PyInstaller (no Python install required to run it)
 
@@ -22,7 +25,7 @@ A lightweight, always-on-top desktop sticky-notes app for Windows, built with Py
 - Windows (the app uses Windows-specific APIs for the global hotkey and clipboard image support)
 - Third-party packages used by the code (listed in `requirements.txt`):
   - [`Pillow`](https://pypi.org/project/Pillow/) (image handling)
-  - [`keyboard`](https://pypi.org/project/keyboard/) (global hotkey)
+  - [`pystray`](https://pypi.org/project/pystray/) (system tray icon)
 - Development only (`requirements-dev.txt`): `pytest` and [`pyinstaller`](https://pypi.org/project/pyinstaller/) (for building the `.exe`)
 
 ## Installation
@@ -42,7 +45,7 @@ Run from source:
 python my_sticky_note.py
 ```
 
-Press `Alt+"` at any time to show or hide the note window.
+Press `Alt+"` (or the hotkey you chose in the ☰ menu) at any time to show or hide the note window. Everything else — new note, restore, search all notes, export/import, sorting, hotkey, autostart — is in the **☰ menu** at the top right.
 
 Notes and images are stored under a `my_sticky_data/` folder that is created next to the script (or next to the `.exe` when packaged), so your data always travels with the app.
 
@@ -82,9 +85,9 @@ sticky_note_app/
   app.py                   Main application class
   config.py                Colors/appearance constants, resource_path()
   logging_setup.py         Rotating file logger setup
-  platform_win/            Windows-specific integrations (clipboard, single instance, screen metrics)
+  platform_win/            Windows-specific integrations (clipboard, hotkey, autostart, single instance, screen metrics)
   storage/                 Page/settings/backup/image/link logic (Tk-free, unit-tested)
-  ui/                      Tkinter UI mixins (window, pages, text editor, images, search, hotkeys)
+  ui/                      Tkinter UI mixins (window, pages, text editor, images, search, hotkeys, menu, tray) and dialogs
 ```
 
 ## License

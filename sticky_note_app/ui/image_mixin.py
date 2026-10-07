@@ -44,7 +44,7 @@ class ImageMixin:
         new_width = max(MIN_IMAGE_PIXELS, int(base_width * total_scale))
         new_height = max(MIN_IMAGE_PIXELS, int(base_height * total_scale))
         resized = img.resize((new_width, new_height), Image.Resampling.LANCZOS)
-        return ImageTk.PhotoImage(resized)
+        return ImageTk.PhotoImage(resized, master=self.app)
 
     def _insert_image(self, img_path, filename, scale=1.0, at_index=None):
         """Gorseli metne gomer. Basariliysa True, gorsel acilamazsa False doner."""
@@ -215,7 +215,7 @@ class ImageMixin:
         new_w, new_h = max(100, int(w * ratio)), max(100, int(h * ratio))
 
         resized = img.resize((new_w, new_h), Image.Resampling.LANCZOS)
-        photo = ImageTk.PhotoImage(resized)
+        photo = ImageTk.PhotoImage(resized, master=self.app)
 
         x = (screen_w - new_w) // 2
         y = (screen_h - new_h) // 2

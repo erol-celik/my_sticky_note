@@ -88,11 +88,11 @@ class WindowMixin:
         try:
             with Image.open(resource_path(os.path.join("assets", "icon.png"))) as icon:
                 icon = icon.convert("RGBA")
-            self._icon_photo = ImageTk.PhotoImage(icon)
+            self._icon_photo = ImageTk.PhotoImage(icon, master=self.app)
             self.app.iconphoto(True, self._icon_photo)
 
             small = icon.resize((LOGO_SIZE, LOGO_SIZE), Image.Resampling.LANCZOS)
-            self._logo_photo = ImageTk.PhotoImage(small)
+            self._logo_photo = ImageTk.PhotoImage(small, master=self.app)
             logo = tk.Label(self.title_bar, image=self._logo_photo, bg=self.RENK_UST, bd=0)
             logo.pack(side="left", padx=(8, 0))
             logo.bind("<Button-1>", self.start_drag)
