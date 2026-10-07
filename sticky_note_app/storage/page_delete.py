@@ -8,6 +8,7 @@ icin o klasordeki .txt dosyasi DATA_DIR'in kokune elle geri tasinabilir.
 import os
 import shutil
 import time
+from dataclasses import dataclass
 
 from .backups import backup_dir_for_page
 
@@ -43,3 +44,61 @@ def archive_page(data_dir, page_name):
         shutil.move(backups_src, os.path.join(dest_dir, "_backups"))
 
     return dest_dir
+
+
+@dataclass(frozen=True)
+class ArchivedPage:
+    name: str       # sayfanin silinmeden onceki adi
+    folder: str     # _deleted_pages altindaki klasor
+    label: str      # silinme zamani: "2026-09-19 12:02:07"
+    mtime: float
+
+
+def list_archived_pages(data_dir):
+    """Arsivlenmis (silinmis) sayfalari, en yeni silinen basta olacak sekilde dondurur."""
+    root = archived_pages_dir(data_dir)
+    if not os.path.isdir(root):
+        return []
+    found = []
+    for entry in os.listdir(root):
+        folder = os.path.join(root, entry)
+        if not os.path.isdir(folder):
+            continue
+        txts = [f for f in os.listdir(folder) if f.endswith(".txt")]
+        if not txts:
+            continue
+        mtime = os.path.getmtime(folder)
+        found.append(ArchivedPage(
+            name=os.path.splitext(txts[0])[0],
+            folder=folder,
+            label=time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(mtime)),
+            mtime=mtime,
+        ))
+    return sorted(found, key=lambda a: a.mtime, reverse=True)
+
+
+def read_archived_page(archived):
+    path = os.path.join(archived.folder, f"{archived.name}.txt")
+    with open(path, "r", encoding="utf-8") as f:
+        return f.read()
+
+
+def restore_archived_page(data_dir, archived, target_name):
+    """Arsivlenmis sayfayi (ve varsa yedeklerini) target_name adiyla geri getirir.
+    Bu adda bir sayfa varsa FileExistsError firlatir, hicbir seyin ustune yazmaz."""
+    dest = os.path.join(data_dir, f"{target_name}.txt")
+    if os.path.exists(dest):
+        raise FileExistsError(dest)
+    shutil.move(os.path.join(archived.folder, f"{archived.name}.txt"), dest)
+
+    backups_src = os.path.join(archived.folder, "_backups")
+    backups_dest = backup_dir_for_page(data_dir, target_name)
+    if os.path.isdir(backups_src) and not os.path.exists(backups_dest):
+        os.makedirs(os.path.dirname(backups_dest), exist_ok=True)
+        shutil.move(backups_src, backups_dest)
+
+    try:
+        os.rmdir(archived.folder)  # bos kaldiysa kaldir; doluysa (artik yedekler) dokunma
+    except OSError:
+        pass
+    return dest

@@ -14,7 +14,7 @@ from ..storage.pages import validate_new_page_name
 class NameDialog:
     def __init__(self, parent, existing_pages, title="Yeni Not",
                  prompt="Yeni notun adı:", confirm_text="Oluştur", cancel_text="İptal",
-                 colors=("#1E3A8A", "#E0F2FE", "#0F172A"), icon=None):
+                 colors=("#1E3A8A", "#E0F2FE", "#0F172A"), icon=None, initial=""):
         self.existing_pages = list(existing_pages)
         self.result = None
         _top_color, bg_color, text_color = colors
@@ -53,6 +53,8 @@ class NameDialog:
         self.entry.bind("<Return>", lambda e: self.submit())
         self.top.bind("<Escape>", lambda e: self.cancel())
         self.var.trace_add("write", lambda *a: self._validate())
+        self.var.set(initial)
+        self.entry.select_range(0, "end")
         self._validate()
         self._center_over(parent)
 

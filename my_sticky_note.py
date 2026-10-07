@@ -30,7 +30,7 @@ def main():
         guard.signal_existing()
         return
     try:
-        StickyNoteApp(base_dir=base_dir, instance_guard=guard).run()
+        StickyNoteApp(base_dir=base_dir, instance_guard=guard, system_integration=True).run()
     finally:
         guard.release()
 

@@ -14,9 +14,12 @@ WINDOWS_RESERVED_NAMES = {
 }
 MAX_PAGE_NAME_LENGTH = 80
 DEFAULT_PAGE = "Sayfa 1"
+SORT_ALPHA = "alpha"
+SORT_RECENT = "recent"
 
 
-def _page_names(data_dir):
+def page_names(data_dir):
+    """DATA_DIR kokundeki *.txt dosyalarinin (uzantisiz) alfabetik listesi (bos olabilir)."""
     if not os.path.isdir(data_dir):
         return []
     pages = []
@@ -30,14 +33,22 @@ def _page_names(data_dir):
 def has_pages(data_dir):
     """Diskte en az bir not var mi? Yoksa uygulama kullanicidan ilk notun
     adini ister (hazir 'Sayfa 1' dayatilmaz)."""
-    return bool(_page_names(data_dir))
+    return bool(page_names(data_dir))
 
 
-def list_pages(data_dir):
-    """DATA_DIR kokundeki *.txt dosyalarinin (uzantisiz) sirali listesi.
+def list_pages(data_dir, sort=SORT_ALPHA):
+    """Notlarin listesi. sort='recent' ise en son degistirilen basta olur.
     Hic sayfa yoksa varsayilan sayfa adi doner; ama baska sayfalar varken
     kullanicinin sildigi/arsivledigi 'Sayfa 1' hayalet olarak geri eklenmez."""
-    return _page_names(data_dir) or [DEFAULT_PAGE]
+    pages = page_names(data_dir)
+    if sort == SORT_RECENT:
+        def mtime(name):
+            try:
+                return os.path.getmtime(os.path.join(data_dir, f"{name}.txt"))
+            except OSError:
+                return 0.0
+        pages.sort(key=lambda n: (-mtime(n), n.casefold()))
+    return pages or [DEFAULT_PAGE]
 
 
 def sanitize_page_name(raw_name):

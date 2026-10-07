@@ -37,7 +37,7 @@ def name_answers(monkeypatch):
     return answers
 
 
-def make_app(base_dir, attempts=4):
+def make_app(base_dir, attempts=4, **kwargs):
     """StickyNoteApp olusturur. Bu makinede Tk baslatmasi (init.tcl okuma)
     nadiren ve rastgele basarisiz olabiliyor; ayni islem duz bir donguyle 300
     kez denendiginde hic basarisiz olmadi, yani kod hatasi degil ortam
@@ -48,7 +48,7 @@ def make_app(base_dir, attempts=4):
     last = None
     for _ in range(attempts):
         try:
-            return StickyNoteApp(base_dir=str(base_dir))
+            return StickyNoteApp(base_dir=str(base_dir), **kwargs)
         except tk.TclError as exc:
             last = exc
             gc.collect()
@@ -57,15 +57,7 @@ def make_app(base_dir, attempts=4):
 
 
 @pytest.fixture
-def no_global_hotkeys(monkeypatch):
-    import keyboard
-
-    monkeypatch.setattr(keyboard, "add_hotkey", lambda *a, **k: None)
-    monkeypatch.setattr(keyboard, "unhook_all", lambda *a, **k: None, raising=False)
-
-
-@pytest.fixture
-def app(tmp_path, no_global_hotkeys):
+def app(tmp_path):
     """Gercek StickyNoteApp, gecici dizinde. Global klavye hook'u devre disi,
     mainloop calistirilmaz (testler update() ile ilerler)."""
     pytest.importorskip("tkinter")

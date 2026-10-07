@@ -67,11 +67,23 @@ class TextEditorMixin:
         # yazmaz; menuden/IME ile yapilan degisiklikler de yakalanir).
         self.text_area.bind("<<Modified>>", self.on_text_modified)
         self.text_area.bind("<MouseWheel>", self.on_mouse_wheel)
+        # Ctrl+Shift+F, sayfa-ici aramanin <Control-F> (Caps Lock) baglamasindan
+        # ayirt edilebilsin diye metin alanina ayrica ve daha spesifik baglanir.
+        self.text_area.bind("<Control-Shift-F>", self.open_global_search)
+        self.text_area.bind("<Control-Shift-f>", self.open_global_search)
+        self.app.bind_all("<Control-n>", self._new_page_shortcut)
+        self.app.bind_all("<Control-N>", self._new_page_shortcut)
         self.app.bind_all("<Control-s>", lambda e: self.save_notes_with_message())
         self.app.bind_all("<Control-plus>", lambda e: self.zoom_step(1.1))
         self.app.bind_all("<Control-equal>", lambda e: self.zoom_step(1.1))
         self.app.bind_all("<Control-minus>", lambda e: self.zoom_step(0.9))
         self.app.bind_all("<Control-0>", lambda e: self.apply_zoom(1.0))
+
+    def _new_page_shortcut(self, event):
+        # bind_all tum pencerelerde (acik diyaloglar dahil) tetiklenir; sadece ana pencerede calissin
+        if event.widget.winfo_toplevel() is self.app:
+            self.create_new_page()
+        return "break"
 
     def highlight_links(self):
         self.text_area.tag_remove("hyperlink", "1.0", "end")

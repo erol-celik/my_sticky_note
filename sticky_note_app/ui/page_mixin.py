@@ -82,13 +82,13 @@ class PageMixin:
                 self.logger.exception("Baslangic dosyasi olusturulamadi")
 
     def get_pages(self):
-        return list_pages(self.DATA_DIR)
+        return list_pages(self.DATA_DIR, self.sort_mode)
 
     def refresh_page_list(self):
         pages = self.get_pages()
         if self.current_page not in pages:
-            pages.append(self.current_page)
-        self.page_combo["values"] = sorted(list(set(pages)))
+            pages.insert(0, self.current_page)
+        self.page_combo["values"] = pages
 
     def on_page_selected(self, event=None):
         selected = self.page_combo.get().strip()
@@ -137,6 +137,7 @@ class PageMixin:
             self.logger.exception(f"Yedek klasoru tasinamadi: {self.current_page} -> {new_name}")
 
         self.current_page = new_name
+        self._remember_disk_state(new_name, getattr(self, "_disk_raw", ""))
         self.page_var.set(new_name)
         self.refresh_page_list()
         self.show_temp_message("Yeniden Adlandırıldı")
@@ -144,13 +145,13 @@ class PageMixin:
         return "break"
 
     def ask_page_name(self, title="Yeni Not", prompt="Yeni notun adı:",
-                      confirm_text="Oluştur", cancel_text="İptal"):
+                      confirm_text="Oluştur", cancel_text="İptal", initial=""):
         """Kullanicidan zorunlu bir not adi ister. Gecerli ad ya da (iptalde) None doner."""
         dialog = NameDialog(
             self.app, self.get_pages() if has_pages(self.DATA_DIR) else [],
             title=title, prompt=prompt, confirm_text=confirm_text, cancel_text=cancel_text,
             colors=(self.RENK_UST, self.RENK_ALT, self.YAZI_RENGI),
-            icon=getattr(self, "_icon_photo", None),
+            icon=getattr(self, "_icon_photo", None), initial=initial,
         )
         return dialog.show()
 

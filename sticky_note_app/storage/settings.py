@@ -20,10 +20,14 @@ MIN_WINDOW_W, MIN_WINDOW_H = 350, 250
 VISIBLE_MARGIN_X = 100  # pencerenin en az bu kadar genisligi ekranda kalmali
 VISIBLE_MARGIN_Y = 50
 
+SORT_MODES = ("recent", "alpha")
+
 DEFAULT_SETTINGS = {
     "geometry": "560x420+150+120",
     "zoom_level": 1.0,
     "last_page": "Sayfa 1",
+    "sort": "recent",   # "recent": son degistirilen basta, "alpha": alfabetik
+    "hotkey": None,     # None = varsayilan (Alt + '"'); {"mods": int, "vk": int, "label": str}
 }
 
 # Tk "560x420+150+120" ya da cok monitorde "560x420+-300+10" uretir.
@@ -77,8 +81,24 @@ def _valid_zoom(value):
     return float(max(MIN_ZOOM, min(value, MAX_ZOOM)))
 
 
+def _valid_hotkey(value):
+    """{"mods": 0-15 (Alt=1, Ctrl=2, Shift=4, Win=8), "vk": 1-254, "label": str} ya da None."""
+    if not isinstance(value, dict):
+        return None
+    mods, vk, label = value.get("mods"), value.get("vk"), value.get("label")
+    ints_ok = all(isinstance(v, int) and not isinstance(v, bool) for v in (mods, vk))
+    if not ints_ok or not (0 <= mods <= 15) or not (1 <= vk <= 254):
+        return None
+    if not isinstance(label, str) or not label.strip():
+        return None
+    return {"mods": mods, "vk": vk, "label": label.strip()}
+
+
 def _validated(data):
     settings = dict(DEFAULT_SETTINGS)
+    if data.get("sort") in SORT_MODES:
+        settings["sort"] = data["sort"]
+    settings["hotkey"] = _valid_hotkey(data.get("hotkey"))
     if _parse_geometry(data.get("geometry")) is not None:
         settings["geometry"] = data["geometry"].strip()
     zoom = _valid_zoom(data.get("zoom_level"))

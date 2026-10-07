@@ -19,7 +19,8 @@ def test_defaults_when_missing(data_dir):
 
 
 def test_roundtrip(data_dir):
-    s = {"geometry": "600x500+10+20", "zoom_level": 1.5, "last_page": "Notlar"}
+    s = {"geometry": "600x500+10+20", "zoom_level": 1.5, "last_page": "Notlar",
+         "sort": "alpha", "hotkey": {"mods": 3, "vk": 81, "label": "Ctrl+Alt+Q"}}
     save_settings(data_dir, s)
     assert load_settings(data_dir) == s
 

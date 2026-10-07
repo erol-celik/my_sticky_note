@@ -24,11 +24,17 @@ from .ui.image_mixin import ImageMixin
 from .ui.notes_mixin import NotesMixin
 from .ui.hotkeys_mixin import HotkeysMixin
 from .ui.search_mixin import SearchMixin
+from .ui.menu_mixin import MenuMixin
+from .ui.tray_mixin import TrayMixin
 
 
-class StickyNoteApp(WindowMixin, PageMixin, TextEditorMixin, ImageMixin, NotesMixin, HotkeysMixin, SearchMixin):
-    def __init__(self, base_dir, instance_guard=None):
+class StickyNoteApp(WindowMixin, PageMixin, TextEditorMixin, ImageMixin, NotesMixin,
+                    HotkeysMixin, SearchMixin, MenuMixin, TrayMixin):
+    def __init__(self, base_dir, instance_guard=None, system_integration=False):
+        """system_integration: genel kisayol + sistem tepsisi simgesi gibi isletim
+        sistemini etkileyen parcalar. Gercek uygulamada True; testlerde False."""
         self.instance_guard = instance_guard
+        self.system_integration = system_integration
         self.DATA_DIR = os.path.join(base_dir, "my_sticky_data")
         self.IMG_DIR = os.path.join(self.DATA_DIR, "images")
         os.makedirs(self.IMG_DIR, exist_ok=True)
@@ -45,6 +51,8 @@ class StickyNoteApp(WindowMixin, PageMixin, TextEditorMixin, ImageMixin, NotesMi
         saved_settings = load_settings(self.DATA_DIR)
         self._initial_geometry = saved_settings["geometry"]
         self._initial_page = saved_settings["last_page"]
+        self.sort_mode = saved_settings["sort"]
+        self._hotkey_setting = saved_settings["hotkey"]
 
         self.global_images = {}
         self.image_cache = {}
@@ -77,6 +85,7 @@ class StickyNoteApp(WindowMixin, PageMixin, TextEditorMixin, ImageMixin, NotesMi
 
         self.apply_zoom(self.zoom_level)  # kaydedilmis zoom varsa geri yuklenir
         self.setup_hotkeys()
+        self.setup_tray()
         self.ensure_initial_file()
         self.refresh_page_list()
         self.load_notes()

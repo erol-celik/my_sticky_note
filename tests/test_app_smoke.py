@@ -139,7 +139,7 @@ def test_new_page_is_named_by_user_and_created_on_disk(app, name_answers):
     assert os.path.exists(_page_path(app, "Market Listesi"))
 
 
-def test_first_launch_asks_for_a_name_instead_of_sayfa_1(tmp_path, no_global_hotkeys, name_answers):
+def test_first_launch_asks_for_a_name_instead_of_sayfa_1(tmp_path, name_answers):
     from conftest import make_app
     name_answers.append("Günlük")
     a = make_app(tmp_path)
@@ -153,7 +153,7 @@ def test_first_launch_asks_for_a_name_instead_of_sayfa_1(tmp_path, no_global_hot
         a.app.destroy()
 
 
-def test_first_launch_cancel_quits_without_creating_files(tmp_path, no_global_hotkeys, name_answers):
+def test_first_launch_cancel_quits_without_creating_files(tmp_path, name_answers):
     from conftest import make_app
     name_answers.append(None)
     a = make_app(tmp_path)
@@ -162,7 +162,7 @@ def test_first_launch_cancel_quits_without_creating_files(tmp_path, no_global_ho
     assert not [f for f in os.listdir(a.DATA_DIR) if f.endswith(".txt")]
 
 
-def test_existing_notes_do_not_trigger_first_launch_prompt(tmp_path, no_global_hotkeys, name_answers):
+def test_existing_notes_do_not_trigger_first_launch_prompt(tmp_path, name_answers):
     from conftest import make_app
     data = tmp_path / "my_sticky_data"
     data.mkdir()
@@ -234,7 +234,7 @@ def test_link_highlight_excludes_trailing_period(app):
     assert app.text_area.get(r[0], r[1]) == "https://example.com/x"
 
 
-def test_corrupt_settings_do_not_prevent_startup(tmp_path, no_global_hotkeys):
+def test_corrupt_settings_do_not_prevent_startup(tmp_path):
     from conftest import make_app
     data = tmp_path / "my_sticky_data"
     data.mkdir()
@@ -248,7 +248,7 @@ def test_corrupt_settings_do_not_prevent_startup(tmp_path, no_global_hotkeys):
         a.app.destroy()
 
 
-def test_offscreen_geometry_is_pulled_back(tmp_path, no_global_hotkeys):
+def test_offscreen_geometry_is_pulled_back(tmp_path):
     from conftest import make_app
     data = tmp_path / "my_sticky_data"
     data.mkdir()
@@ -263,12 +263,12 @@ def test_offscreen_geometry_is_pulled_back(tmp_path, no_global_hotkeys):
         a.app.destroy()
 
 
-def test_close_saves_settings_and_text(tmp_path, no_global_hotkeys):
+def test_close_saves_settings_and_text(tmp_path):
     from conftest import make_app
     a = make_app(tmp_path)
     a.text_area.insert("1.0", "kapanis")
     a.apply_zoom(1.5)
-    a.close_app()
+    a.quit_app()
     s = json.loads((tmp_path / "my_sticky_data" / "settings.json").read_text(encoding="utf-8"))
     assert s["zoom_level"] == 1.5
     assert (tmp_path / "my_sticky_data" / "Sayfa 1.txt").read_text(encoding="utf-8") == "kapanis"
@@ -319,15 +319,15 @@ def _pump(app, seconds):
 
 def test_hotkey_queue_toggles_visibility_on_main_thread(app):
     assert app.is_visible
-    app._hotkey_queue.put("toggle")
+    app.post_request("toggle")
     _pump(app, 0.3)
     assert not app.is_visible
-    app._hotkey_queue.put("toggle")
+    app.post_request("toggle")
     _pump(app, 0.3)
     assert app.is_visible
 
 
-def test_second_launch_request_shows_hidden_window(tmp_path, no_global_hotkeys):
+def test_second_launch_request_shows_hidden_window(tmp_path):
     from conftest import make_app
     from sticky_note_app.platform_win.single_instance import SingleInstance
     guard = SingleInstance(str(tmp_path / "my_sticky_data"))
@@ -344,15 +344,25 @@ def test_second_launch_request_shows_hidden_window(tmp_path, no_global_hotkeys):
         guard.release()
 
 
-def test_close_unhooks_hotkeys(tmp_path, monkeypatch):
-    import keyboard
+def test_quit_releases_global_hotkey(tmp_path, monkeypatch):
     from conftest import make_app
-    calls = []
-    monkeypatch.setattr(keyboard, "add_hotkey", lambda *a, **k: None)
-    monkeypatch.setattr(keyboard, "unhook_all", lambda *a, **k: calls.append(1), raising=False)
-    a = make_app(tmp_path)
-    a.close_app()
-    assert calls == [1]
+    from sticky_note_app.ui import hotkeys_mixin
+
+    class FakeHotkey:
+        def __init__(self, cb):
+            self.calls = []
+
+        def register(self, mods, vk):
+            self.calls.append("register")
+            return True
+
+        def unregister(self):
+            self.calls.append("unregister")
+
+    monkeypatch.setattr(hotkeys_mixin, "GlobalHotkey", FakeHotkey)
+    a = make_app(tmp_path, system_integration=False)
+    a.quit_app()
+    assert a.hotkey.calls[-1] == "unregister"
 
 
 def test_search_finds_and_counts(app):

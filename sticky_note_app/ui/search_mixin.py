@@ -59,6 +59,22 @@ class SearchMixin:
         self.search_entry.select_range(0, "end")
         return "break"
 
+    def search_for(self, query, line_no=0):
+        """Arama cubugunu verilen sorguyla acar ve line_no satirindaki (ya da
+        ondan sonraki ilk) eslesmeye gider. Tum notlarda aramadan gelinir."""
+        self.open_search_bar()
+        self.search_entry.delete(0, "end")
+        self.search_entry.insert(0, query)
+        self._recompute_search(query)
+        if self._search_matches and line_no > 0:
+            for idx, (start, _end) in enumerate(self._search_matches):
+                if int(start.split(".")[0]) >= line_no:
+                    self._search_current_idx = idx
+                    break
+            self._update_search_highlights()
+            self._update_search_count_label()
+        self.search_entry.focus_set()
+
     def close_search_bar(self, event=None):
         if self.search_frame is not None and self.search_frame.winfo_ismapped():
             self.search_frame.pack_forget()

@@ -52,6 +52,8 @@ class WindowMixin:
         self.close_button.bind("<Enter>", lambda e: self.close_button.config(bg="#EF4444", fg="#FFFFFF"))
         self.close_button.bind("<Leave>", lambda e: self.close_button.config(bg=self.RENK_UST, fg="#FFFFFF"))
 
+        self.setup_menu_button()     # MenuMixin (sag ustteki ☰ menusu)
+
         # Bilgi Mesaji
         self.save_label = tk.Label(
             self.title_bar,
@@ -120,20 +122,36 @@ class WindowMixin:
         new_h = max(250, self.app.start_h + (event.y_root - self.app.start_y))
         self.app.geometry(f"{new_w}x{new_h}")
 
+    def save_current_settings(self):
+        try:
+            save_settings(self.DATA_DIR, {
+                "geometry": self.app.geometry(),
+                "zoom_level": self.zoom_level,
+                "last_page": self.current_page,
+                "sort": self.sort_mode,
+                "hotkey": self._hotkey_setting,
+            })
+        except Exception:
+            self.logger.exception("Ayarlar kaydedilemedi")
+
     def close_app(self, event=None):
+        """X dugmesi: tepsi simgesi varsa pencere tepsiye gizlenir (uygulama arka
+        planda calismaya devam eder), yoksa uygulama kapanir."""
+        if getattr(self, "tray", None) is not None:
+            self.save_notes()
+            self.save_current_settings()
+            self.hide_to_tray()
+            return
+        self.quit_app()
+
+    def quit_app(self, event=None):
         for job_attr in ("_save_job", "_message_job"):
             job = getattr(self, job_attr, None)
             if job:
                 self.app.after_cancel(job)
                 setattr(self, job_attr, None)
         self.shutdown_hotkeys()
+        self.shutdown_tray()
         self.save_notes()
-        try:
-            save_settings(self.DATA_DIR, {
-                "geometry": self.app.geometry(),
-                "zoom_level": self.zoom_level,
-                "last_page": self.current_page,
-            })
-        except Exception:
-            self.logger.exception("Ayarlar kaydedilemedi")
+        self.save_current_settings()
         self.app.destroy()
