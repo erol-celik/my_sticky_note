@@ -95,6 +95,12 @@ class WindowMixin:
         self.app.geometry(f"{new_w}x{new_h}")
 
     def close_app(self, event=None):
+        for job_attr in ("_save_job", "_message_job"):
+            job = getattr(self, job_attr, None)
+            if job:
+                self.app.after_cancel(job)
+                setattr(self, job_attr, None)
+        self.shutdown_hotkeys()
         self.save_notes()
         try:
             save_settings(self.DATA_DIR, {

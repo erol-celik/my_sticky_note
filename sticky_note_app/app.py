@@ -26,7 +26,8 @@ from .ui.search_mixin import SearchMixin
 
 
 class StickyNoteApp(WindowMixin, PageMixin, TextEditorMixin, ImageMixin, NotesMixin, HotkeysMixin, SearchMixin):
-    def __init__(self, base_dir):
+    def __init__(self, base_dir, instance_guard=None):
+        self.instance_guard = instance_guard
         self.DATA_DIR = os.path.join(base_dir, "my_sticky_data")
         self.IMG_DIR = os.path.join(self.DATA_DIR, "images")
         os.makedirs(self.IMG_DIR, exist_ok=True)

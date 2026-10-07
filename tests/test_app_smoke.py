@@ -241,6 +241,52 @@ def test_navigation_keys_do_not_trigger_save(app, monkeypatch):
     assert calls == []
 
 
+def _pump(app, seconds):
+    import time
+    end = time.time() + seconds
+    while time.time() < end:
+        app.app.update()
+        time.sleep(0.02)
+
+
+def test_hotkey_queue_toggles_visibility_on_main_thread(app):
+    assert app.is_visible
+    app._hotkey_queue.put("toggle")
+    _pump(app, 0.3)
+    assert not app.is_visible
+    app._hotkey_queue.put("toggle")
+    _pump(app, 0.3)
+    assert app.is_visible
+
+
+def test_second_launch_request_shows_hidden_window(tmp_path, no_global_hotkeys):
+    from conftest import make_app
+    from sticky_note_app.platform_win.single_instance import SingleInstance
+    guard = SingleInstance(str(tmp_path / "my_sticky_data"))
+    a = make_app(tmp_path)
+    a.instance_guard = guard
+    try:
+        a.toggle_visibility()  # gizle
+        assert not a.is_visible
+        SingleInstance(str(tmp_path / "my_sticky_data")).signal_existing()
+        _pump(a, 0.3)
+        assert a.is_visible
+    finally:
+        a.app.destroy()
+        guard.release()
+
+
+def test_close_unhooks_hotkeys(tmp_path, monkeypatch):
+    import keyboard
+    from conftest import make_app
+    calls = []
+    monkeypatch.setattr(keyboard, "add_hotkey", lambda *a, **k: None)
+    monkeypatch.setattr(keyboard, "unhook_all", lambda *a, **k: calls.append(1), raising=False)
+    a = make_app(tmp_path)
+    a.close_app()
+    assert calls == [1]
+
+
 def test_search_finds_and_counts(app):
     app.text_area.insert("1.0", "Elma armut elma")
     app.open_search_bar()

@@ -10,3 +10,6 @@ dist/
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# Data created when running from source
+my_sticky_data/
