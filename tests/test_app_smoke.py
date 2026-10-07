@@ -312,3 +312,14 @@ def test_search_refreshes_when_text_is_edited(app):
     time.sleep(0.6)
     app.app.update()
     assert len(app._search_matches) == 2
+
+
+def test_logo_is_loaded_into_title_bar(app):
+    assert getattr(app, "_logo_photo", None) is not None
+    assert getattr(app, "_icon_photo", None) is not None
+
+
+def test_resource_path_points_to_existing_icon():
+    from sticky_note_app.config import resource_path
+    assert os.path.isfile(resource_path(os.path.join("assets", "icon.png")))
+    assert os.path.isfile(resource_path(os.path.join("assets", "icon.ico")))

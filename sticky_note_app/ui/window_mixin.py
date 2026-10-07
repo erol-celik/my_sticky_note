@@ -3,10 +3,17 @@ boyutlandirma. Sayfa secici (combobox) ve metin alani kurulumu kendi
 mixin'lerine devredildi (setup_page_selector / setup_text_area), ama
 cagirilma sirasi orijinal setup_gui() ile BIREBIR AYNI korundu.
 """
+import os
 import tkinter as tk
 
+from PIL import Image, ImageTk
+
+from ..config import resource_path
 from ..platform_win.screen import virtual_screen
 from ..storage.settings import DEFAULT_SETTINGS, clamp_geometry, save_settings
+
+
+LOGO_SIZE = 22
 
 
 class WindowMixin:
@@ -55,6 +62,7 @@ class WindowMixin:
         )
         self.save_label.pack(side="right", padx=8)
 
+        self.setup_logo()
         self.setup_page_selector()   # PageMixin (combobox + '+' dugmesi)
         self.setup_text_area()       # TextEditorMixin (metin alani + kisayollar)
         self.setup_search_bar()      # SearchMixin (Ctrl+F, henuz gorunmez)
@@ -71,6 +79,24 @@ class WindowMixin:
         self.resize_grip.place(relx=1.0, rely=1.0, anchor="se")
         self.resize_grip.bind("<Button-1>", self.start_resize)
         self.resize_grip.bind("<B1-Motion>", self.do_resize)
+
+    def setup_logo(self):
+        """Pencere ikonu ve baslik cubugunun solundaki kucuk logo. Ikon dosyasi
+        yoksa/acilamazsa uygulama logosuz acilmaya devam eder."""
+        try:
+            with Image.open(resource_path(os.path.join("assets", "icon.png"))) as icon:
+                icon = icon.convert("RGBA")
+            self._icon_photo = ImageTk.PhotoImage(icon)
+            self.app.iconphoto(True, self._icon_photo)
+
+            small = icon.resize((LOGO_SIZE, LOGO_SIZE), Image.Resampling.LANCZOS)
+            self._logo_photo = ImageTk.PhotoImage(small)
+            logo = tk.Label(self.title_bar, image=self._logo_photo, bg=self.RENK_UST, bd=0)
+            logo.pack(side="left", padx=(8, 0))
+            logo.bind("<Button-1>", self.start_drag)
+            logo.bind("<B1-Motion>", self.do_drag)
+        except Exception:
+            self.logger.exception("Logo yuklenemedi")
 
     def start_drag(self, event):
         self.app.x = event.x
