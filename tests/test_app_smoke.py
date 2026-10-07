@@ -1,0 +1,248 @@
+import json
+import os
+
+import pytest
+from PIL import Image
+
+
+def _page_path(app, name=None):
+    return os.path.join(app.DATA_DIR, f"{name or app.current_page}.txt")
+
+
+def _read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def _make_png(app, name="t.png", size=(40, 30)):
+    path = os.path.join(app.IMG_DIR, name)
+    Image.new("RGB", size, (200, 30, 30)).save(path)
+    return path
+
+
+def test_startup_creates_initial_page(app):
+    assert app.current_page == "Sayfa 1"
+    assert os.path.exists(_page_path(app))
+
+
+def test_save_and_reload(app):
+    app.text_area.insert("1.0", "merhaba dünya")
+    app.save_notes()
+    assert _read(_page_path(app)) == "merhaba dünya"
+    app.load_notes()
+    assert app.text_area.get("1.0", "end-1c") == "merhaba dünya"
+
+
+def test_save_does_not_grow_trailing_newlines(app):
+    app.text_area.insert("1.0", "a")
+    for _ in range(3):
+        app.save_notes()
+        app.load_notes()
+    assert _read(_page_path(app)) == "a"
+
+
+def test_create_and_switch_pages_keeps_content(app):
+    app.text_area.insert("1.0", "birinci")
+    app.create_new_page()
+    assert app.current_page == "Sayfa 2"
+    app.text_area.insert("1.0", "ikinci")
+    app.switch_to_page("Sayfa 1")
+    assert app.text_area.get("1.0", "end-1c") == "birinci"
+    assert _read(_page_path(app, "Sayfa 2")) == "ikinci"
+
+
+def test_rename_page(app):
+    app.text_area.insert("1.0", "x")
+    app.page_var.set("Yeni Ad")
+    app.rename_current_page()
+    assert app.current_page == "Yeni Ad"
+    assert os.path.exists(_page_path(app, "Yeni Ad"))
+    assert not os.path.exists(_page_path(app, "Sayfa 1"))
+
+
+def test_rename_case_only_change_is_allowed(app):
+    app.page_var.set("notlar")
+    app.rename_current_page()
+    app.page_var.set("NOTLAR")
+    app.rename_current_page()
+    assert app.current_page == "NOTLAR"
+    assert "NOTLAR.txt" in os.listdir(app.DATA_DIR)
+    assert "notlar.txt" not in os.listdir(app.DATA_DIR)
+
+
+def test_rename_to_existing_is_rejected(app):
+    app.create_new_page()  # Sayfa 2
+    app.save_notes()
+    app.page_var.set("Sayfa 1")
+    app.rename_current_page()
+    assert app.current_page == "Sayfa 2"
+
+
+def test_rename_reserved_name_is_rejected(app):
+    app.page_var.set("CON")
+    app.rename_current_page()
+    assert app.current_page == "Sayfa 1"
+
+
+def test_delete_page_archives_and_does_not_resurrect(app, monkeypatch):
+    from sticky_note_app.ui import page_mixin
+    monkeypatch.setattr(page_mixin.messagebox, "askyesno", lambda *a, **k: True)
+    app.text_area.insert("1.0", "sil beni")
+    app.create_new_page()  # Sayfa 2
+    app.text_area.insert("1.0", "kalsin")
+    app.save_notes()
+    app.switch_to_page("Sayfa 1")
+    app.delete_current_page()
+    assert app.current_page == "Sayfa 2"
+    assert "Sayfa 1" not in app.get_pages()
+    archived = os.listdir(os.path.join(app.DATA_DIR, "_deleted_pages"))
+    assert len(archived) == 1
+
+
+def test_deleting_last_page_leaves_fresh_empty_page(app, monkeypatch):
+    from sticky_note_app.ui import page_mixin
+    monkeypatch.setattr(page_mixin.messagebox, "askyesno", lambda *a, **k: True)
+    app.text_area.insert("1.0", "tek sayfa")
+    app.delete_current_page()
+    assert app.current_page == "Sayfa 1"
+    assert app.text_area.get("1.0", "end-1c") == ""
+
+
+def test_image_roundtrip(app):
+    _make_png(app, "t.png")
+    app.text_area.insert("1.0", "önce ")
+    app._insert_image(os.path.join(app.IMG_DIR, "t.png"), "t.png", scale=1.5, at_index="end-1c")
+    app.text_area.insert("end-1c", " sonra")
+    app.save_notes()
+    assert _read(_page_path(app)) == "önce [RESIM:t.png|1.5] sonra"
+    app.load_notes()
+    assert len(app.image_info) == 1
+    assert next(iter(app.image_info.values()))["scale"] == 1.5
+
+
+def test_missing_image_file_does_not_crash_load(app):
+    with open(_page_path(app), "w", encoding="utf-8") as f:
+        f.write("a[RESIM:yok.png|1.0]b")
+    app.load_notes()
+    assert app.text_area.get("1.0", "end-1c") == "ab"
+
+
+def test_missing_image_is_not_lost_from_disk_text_on_resave(app):
+    """Gorsel dosyasi eksikse sayfayi acip kaydetmek [RESIM:..] etiketini kalici silmemeli."""
+    with open(_page_path(app), "w", encoding="utf-8") as f:
+        f.write("a[RESIM:yok.png|1.0]b")
+    app.load_notes()
+    app.save_notes()
+    assert "yok.png" in _read(_page_path(app))
+
+
+def test_link_highlight_after_image_is_on_the_link(app):
+    _make_png(app, "t.png")
+    app.text_area.insert("1.0", "bas ")
+    app._insert_image(os.path.join(app.IMG_DIR, "t.png"), "t.png", at_index="end-1c")
+    app.text_area.insert("end-1c", " https://example.com/x son")
+    app.highlight_links()
+    ranges = app.text_area.tag_ranges("hyperlink")
+    assert len(ranges) == 2
+    assert app.text_area.get(ranges[0], ranges[1]) == "https://example.com/x"
+
+
+def test_link_highlight_excludes_trailing_period(app):
+    app.text_area.insert("1.0", "bkz https://example.com/x.")
+    app.highlight_links()
+    r = app.text_area.tag_ranges("hyperlink")
+    assert app.text_area.get(r[0], r[1]) == "https://example.com/x"
+
+
+def test_corrupt_settings_do_not_prevent_startup(tmp_path, monkeypatch):
+    pytest.importorskip("tkinter")
+    import keyboard
+    monkeypatch.setattr(keyboard, "add_hotkey", lambda *a, **k: None)
+    data = tmp_path / "my_sticky_data"
+    data.mkdir()
+    (data / "settings.json").write_text(
+        json.dumps({"zoom_level": "abc", "geometry": "bozuk", "last_page": 7}), encoding="utf-8")
+    from sticky_note_app.app import StickyNoteApp
+    a = StickyNoteApp(base_dir=str(tmp_path))
+    try:
+        a.app.update()
+        assert a.zoom_level == 1.0
+    finally:
+        a.app.destroy()
+
+
+def test_close_saves_settings_and_text(tmp_path, monkeypatch):
+    pytest.importorskip("tkinter")
+    import keyboard
+    monkeypatch.setattr(keyboard, "add_hotkey", lambda *a, **k: None)
+    monkeypatch.setattr(keyboard, "unhook_all", lambda *a, **k: None, raising=False)
+    from sticky_note_app.app import StickyNoteApp
+    a = StickyNoteApp(base_dir=str(tmp_path))
+    a.text_area.insert("1.0", "kapanis")
+    a.apply_zoom(1.5)
+    a.close_app()
+    s = json.loads((tmp_path / "my_sticky_data" / "settings.json").read_text(encoding="utf-8"))
+    assert s["zoom_level"] == 1.5
+    assert (tmp_path / "my_sticky_data" / "Sayfa 1.txt").read_text(encoding="utf-8") == "kapanis"
+
+
+def test_zoom_is_clamped(app):
+    for _ in range(40):
+        app.zoom_step(1.1)
+    assert app.zoom_level <= 3.0
+    for _ in range(80):
+        app.zoom_step(0.9)
+    assert app.zoom_level >= 0.5
+
+
+def test_temp_message_not_cleared_early_by_older_timer(app):
+    app.show_temp_message("ilk")
+    app.show_temp_message("ikinci")
+    assert app.save_label.cget("text") == "ikinci"
+    # eski zamanlayici iptal edilmis olmali: tek bekleyen 'after' kalmali
+    pending = [j for j in app.app.tk.call("after", "info") if "save_label" in str(app.app.tk.call("after", "info", j))]
+    assert len(pending) <= 1
+
+
+def test_navigation_keys_do_not_trigger_save(app, monkeypatch):
+    calls = []
+    monkeypatch.setattr(app, "save_notes", lambda *a, **k: calls.append(1))
+
+    class Ev:
+        keysym = "Left"
+        state = 0
+
+    app.on_key_release(Ev())
+    app.app.after(600, lambda: None)
+    app.app.update()
+    import time
+    time.sleep(0.7)
+    app.app.update()
+    assert calls == []
+
+
+def test_search_finds_and_counts(app):
+    app.text_area.insert("1.0", "Elma armut elma")
+    app.open_search_bar()
+    app.search_entry.insert(0, "elma")
+    app._on_search_key_release()
+    assert len(app._search_matches) == 2
+    assert app.search_count_label.cget("text") == "1/2"
+    app.search_next()
+    assert app.search_count_label.cget("text") == "2/2"
+    app.search_next()
+    assert app.search_count_label.cget("text") == "1/2"
+
+
+def test_search_refreshes_when_text_is_edited(app):
+    app.text_area.insert("1.0", "elma")
+    app.open_search_bar()
+    app.search_entry.insert(0, "elma")
+    app._on_search_key_release()
+    app.text_area.insert("1.0", "elma ")
+    app.on_key_release(type("E", (), {"keysym": "a", "state": 0})())
+    import time
+    app.app.update()
+    time.sleep(0.6)
+    app.app.update()
+    assert len(app._search_matches) == 2

@@ -17,18 +17,17 @@ DEFAULT_PAGE = "Sayfa 1"
 
 
 def list_pages(data_dir):
-    if not os.path.exists(data_dir):
+    """DATA_DIR kokundeki *.txt dosyalarinin (uzantisiz) sirali listesi.
+    Hic sayfa yoksa varsayilan sayfa adi doner; ama baska sayfalar varken
+    kullanicinin sildigi/arsivledigi 'Sayfa 1' hayalet olarak geri eklenmez."""
+    if not os.path.isdir(data_dir):
         return [DEFAULT_PAGE]
-    pages = sorted([
-        f.replace(".txt", "")
-        for f in os.listdir(data_dir)
-        if f.endswith(".txt")
-    ])
-    if not pages:
-        return [DEFAULT_PAGE]
-    if DEFAULT_PAGE not in pages:
-        pages.insert(0, DEFAULT_PAGE)
-    return pages
+    pages = []
+    for fname in os.listdir(data_dir):
+        stem, ext = os.path.splitext(fname)
+        if ext == ".txt" and os.path.isfile(os.path.join(data_dir, fname)):
+            pages.append(stem)
+    return sorted(pages) or [DEFAULT_PAGE]
 
 
 def sanitize_page_name(raw_name):

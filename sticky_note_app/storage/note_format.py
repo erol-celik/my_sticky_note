@@ -2,13 +2,28 @@
 
 Bu modul kasitli olarak Tkinter'a hic dokunmuyor - sadece duz metin ve
 sozlukler uzerinde calisiyor. Boylece GUI acmadan (pytest ile) test
-edilebiliyor. Orijinal tek-dosyalik uygulamada bu mantik load_notes() ve
-save_notes() metodlarinin icine gomulmustu; davranis BIREBIR AYNI, sadece
-Tkinter'dan ayristirildi.
+edilebiliyor.
+
+Dosya bicimi: duz metin + `[RESIM:dosya|olcek]` etiketleri.
 """
+import math
 import re
 
 IMAGE_TAG_PATTERN = re.compile(r"(\[RESIM:.*?\])")
+
+MIN_IMAGE_SCALE = 0.05
+MAX_IMAGE_SCALE = 20.0
+
+
+def sanitize_scale(value):
+    """Bozuk/sonsuz/NaN/negatif olcekleri guvenli araliga ceker."""
+    try:
+        scale = float(value)
+    except (TypeError, ValueError):
+        return 1.0
+    if not math.isfinite(scale) or scale <= 0:
+        return 1.0
+    return max(MIN_IMAGE_SCALE, min(scale, MAX_IMAGE_SCALE))
 
 
 def parse_segments(content):
@@ -19,19 +34,14 @@ def parse_segments(content):
     text_area'ya ekler.
     """
     segments = []
-    parts = IMAGE_TAG_PATTERN.split(content)
-    for part in parts:
+    for part in IMAGE_TAG_PATTERN.split(content):
         if part.startswith("[RESIM:") and part.endswith("]"):
             img_tag = part[7:-1]
             if "|" in img_tag:
                 filename, scale_str = img_tag.split("|", 1)
-                try:
-                    scale = float(scale_str)
-                except ValueError:
-                    scale = 1.0
+                scale = sanitize_scale(scale_str)
             else:
-                filename = img_tag
-                scale = 1.0
+                filename, scale = img_tag, 1.0
             segments.append(("image", filename, scale))
         elif part:
             segments.append(("text", part))
@@ -41,17 +51,15 @@ def parse_segments(content):
 def serialize_dump(dump_items, image_info):
     """text_area.dump(...) ciktisini (key, value, index) uclulerinden
     olusan bir liste/iterable olarak alir ve image_info sozlugunu kullanarak
-    diske yazilacak duz metni uretir. Orijinal save_notes() ile BIREBIR AYNI
-    bicimi uretir: [RESIM:dosya|olcek] etiketleri.
+    diske yazilacak duz metni uretir: [RESIM:dosya|olcek] etiketleri.
     """
-    content = ""
-    for key, value, index in dump_items:
+    out = []
+    for key, value, _index in dump_items:
         if key == "text":
-            content += value
+            out.append(value)
         elif key == "image":
             info = image_info.get(value, {})
             filename = info.get("filename", "")
-            scale = info.get("scale", 1.0)
             if filename:
-                content += f"[RESIM:{filename}|{scale}]"
-    return content
+                out.append(f"[RESIM:{filename}|{info.get('scale', 1.0)}]")
+    return "".join(out)

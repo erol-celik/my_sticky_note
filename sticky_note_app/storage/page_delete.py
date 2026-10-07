@@ -27,8 +27,14 @@ def archive_page(data_dir, page_name):
         return None
 
     stamp = time.strftime("%Y%m%d_%H%M%S")
-    dest_dir = os.path.join(archived_pages_dir(data_dir), f"{page_name}_{stamp}")
-    os.makedirs(dest_dir, exist_ok=True)
+    base_dest = os.path.join(archived_pages_dir(data_dir), f"{page_name}_{stamp}")
+    # Ayni saniyede ayni adli sayfa tekrar arsivlenirse oncekini ezmemek icin
+    # benzersiz bir klasor adi secilir.
+    dest_dir, n = base_dest, 1
+    while os.path.exists(dest_dir):
+        n += 1
+        dest_dir = f"{base_dest}_{n}"
+    os.makedirs(dest_dir)
 
     shutil.move(src_file, os.path.join(dest_dir, f"{page_name}.txt"))
 

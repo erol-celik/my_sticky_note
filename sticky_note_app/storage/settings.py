@@ -1,15 +1,24 @@
 """Kullanici ayarlarinin (pencere konumu/boyutu, son sayfa, zoom) kalici
-olarak saklanmasi (Faz 4).
+olarak saklanmasi.
 
-JSON dosyasi bozuksa, eksikse ya da hic yoksa guvenli varsayilanlara
-donulur - uygulama ASLA bu yuzden acilmayi reddetmez ya da hata vermez.
+JSON dosyasi bozuksa, eksikse, yanlis tipte deger iceriyorsa ya da hic
+yoksa guvenli varsayilanlara donulur - uygulama ASLA bu yuzden acilmayi
+reddetmez ya da hata vermez.
 """
 import json
+import math
 import os
+import re
 
 from .atomic_io import atomic_write
 
 SETTINGS_FILENAME = "settings.json"
+
+MIN_ZOOM = 0.5
+MAX_ZOOM = 3.0
+MIN_WINDOW_W, MIN_WINDOW_H = 350, 250
+VISIBLE_MARGIN_X = 100  # pencerenin en az bu kadar genisligi ekranda kalmali
+VISIBLE_MARGIN_Y = 50
 
 DEFAULT_SETTINGS = {
     "geometry": "560x420+150+120",
@@ -17,29 +26,83 @@ DEFAULT_SETTINGS = {
     "last_page": "Sayfa 1",
 }
 
+# Tk "560x420+150+120" ya da cok monitorde "560x420+-300+10" uretir.
+_GEOMETRY_RE = re.compile(r"^(\d+)x(\d+)([+-]-?\d+)([+-]-?\d+)$")
+
 
 def settings_path(data_dir):
     return os.path.join(data_dir, SETTINGS_FILENAME)
 
 
-def load_settings(data_dir):
-    path = settings_path(data_dir)
+def _offset(token):
+    """"+150" -> 150, "+-300" -> -300, "-5" -> -5"""
+    sign, rest = token[0], int(token[1:])
+    return -rest if sign == "-" else rest
+
+
+def _parse_geometry(value):
+    if not isinstance(value, str):
+        return None
+    m = _GEOMETRY_RE.match(value.strip())
+    if not m:
+        return None
+    w, h = int(m.group(1)), int(m.group(2))
+    if w <= 0 or h <= 0:
+        return None
+    return w, h, _offset(m.group(3)), _offset(m.group(4))
+
+
+def clamp_geometry(geometry, screen_w, screen_h):
+    """Pencereyi ekrana sigdirir: asiri buyukse kucultur, tamamen ekran
+    disinda kalmissa (monitor degisikligi vb.) gorunur bolgeye ceker. Cok
+    monitorlu kurulumdaki negatif konumlar yeterince gorunuyorsa korunur.
+    Gecersiz girdide varsayilan geometri doner."""
+    parsed = _parse_geometry(geometry)
+    if parsed is None:
+        return DEFAULT_SETTINGS["geometry"]
+    w, h, x, y = parsed
+    w = max(MIN_WINDOW_W, min(w, screen_w))
+    h = max(MIN_WINDOW_H, min(h, screen_h))
+    x = max(VISIBLE_MARGIN_X - w, min(x, screen_w - VISIBLE_MARGIN_X))
+    y = max(0, min(y, screen_h - VISIBLE_MARGIN_Y))
+    return f"{w}x{h}+{x}+{y}"
+
+
+def _valid_zoom(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not math.isfinite(value):
+        return None
+    return float(max(MIN_ZOOM, min(value, MAX_ZOOM)))
+
+
+def _validated(data):
     settings = dict(DEFAULT_SETTINGS)
-    if not os.path.exists(path):
-        return settings
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        if isinstance(data, dict):
-            for key in DEFAULT_SETTINGS:
-                if key in data:
-                    settings[key] = data[key]
-    except Exception:
-        pass  # bozuk/okunamayan dosya -> guvenli varsayilanlar kullanilir
+    if _parse_geometry(data.get("geometry")) is not None:
+        settings["geometry"] = data["geometry"].strip()
+    zoom = _valid_zoom(data.get("zoom_level"))
+    if zoom is not None:
+        settings["zoom_level"] = zoom
+    last_page = data.get("last_page")
+    if isinstance(last_page, str) and last_page.strip():
+        settings["last_page"] = last_page
     return settings
 
 
-def save_settings(data_dir, settings):
+def load_settings(data_dir):
     path = settings_path(data_dir)
-    payload = {key: settings.get(key, DEFAULT_SETTINGS[key]) for key in DEFAULT_SETTINGS}
-    atomic_write(path, json.dumps(payload, ensure_ascii=False, indent=2))
+    if not os.path.exists(path):
+        return dict(DEFAULT_SETTINGS)
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        return dict(DEFAULT_SETTINGS)  # bozuk/okunamayan dosya
+    if not isinstance(data, dict):
+        return dict(DEFAULT_SETTINGS)
+    return _validated(data)
+
+
+def save_settings(data_dir, settings):
+    payload = _validated(settings)
+    atomic_write(settings_path(data_dir), json.dumps(payload, ensure_ascii=False, indent=2))

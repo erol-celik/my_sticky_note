@@ -69,5 +69,10 @@ def rename_backup_dir(data_dir, old_page_name, new_page_name):
     (hic yedek alinmamissa) hicbir sey yapmaz."""
     old_dir = backup_dir_for_page(data_dir, old_page_name)
     new_dir = backup_dir_for_page(data_dir, new_page_name)
-    if os.path.exists(old_dir) and not os.path.exists(new_dir):
+    if not os.path.exists(old_dir):
+        return
+    # Windows'ta sadece buyuk/kucuk harf degisimi ("abc" -> "ABC") icin
+    # new_dir "mevcut" gorunur ama ayni klasordur; bu durumda tasima serbest.
+    same_dir = os.path.normcase(old_dir) == os.path.normcase(new_dir)
+    if same_dir or not os.path.exists(new_dir):
         os.rename(old_dir, new_dir)
