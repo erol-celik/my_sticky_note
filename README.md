@@ -4,7 +4,7 @@ A lightweight, always-on-top desktop sticky-notes app for Windows, built with Py
 
 ## Features
 
-- Multiple notes ("pages"), each saved to its own plain-text file
+- Multiple notes ("pages"), each saved to its own plain-text file; every new note must be given a name (no generic "Sayfa 1" — the app asks for the first note's name on first launch)
 - Global hotkey (`Alt+"`) to show/hide the note window from anywhere
 - Paste and manage inline images directly in a note
 - In-note search with match highlighting and next/prev navigation

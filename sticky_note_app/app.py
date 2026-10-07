@@ -15,6 +15,7 @@ import os
 from .config import RENK_UST, RENK_ALT, YAZI_RENGI
 from .logging_setup import setup_logging
 from .storage.atomic_io import atomic_write
+from .storage.pages import has_pages
 from .storage.settings import load_settings
 from .ui.window_mixin import WindowMixin
 from .ui.page_mixin import PageMixin
@@ -56,14 +57,34 @@ class StickyNoteApp(WindowMixin, PageMixin, TextEditorMixin, ImageMixin, NotesMi
         self._save_job = None
         self._last_backup_times = {}  # {sayfa_adi: son_otomatik_yedek_zamani}
 
+        self.aborted = False
+
         self.setup_gui()
+
+        # Hic not yoksa (ilk acilis) hazir bir 'Sayfa 1' dayatilmaz; kullanicidan
+        # zorunlu olarak ilk notun adi istenir. Vazgecerse uygulama kapanir.
+        if not has_pages(self.DATA_DIR):
+            first_name = self.ask_page_name(
+                title="Hoş Geldiniz", prompt="İlk notunuza bir isim verin:",
+                confirm_text="Başla", cancel_text="Çık",
+            )
+            if first_name is None:
+                self.aborted = True
+                self.app.destroy()
+                return
+            self.current_page = first_name
+            self.page_var.set(first_name)
+
         self.apply_zoom(self.zoom_level)  # kaydedilmis zoom varsa geri yuklenir
         self.setup_hotkeys()
         self.ensure_initial_file()
+        self.refresh_page_list()
         self.load_notes()
 
     def _atomic_write(self, path, content):
         atomic_write(path, content)
 
     def run(self):
+        if self.aborted:
+            return
         self.app.mainloop()

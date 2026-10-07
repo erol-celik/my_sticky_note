@@ -73,3 +73,44 @@ def test_reserved_names():
     assert is_reserved_name("con")
     assert is_reserved_name("COM1")
     assert not is_reserved_name("console")
+
+
+from sticky_note_app.storage.pages import has_pages, validate_new_page_name
+
+
+def test_has_pages(data_dir):
+    assert not has_pages(data_dir)
+    _touch(data_dir, "a.txt")
+    assert has_pages(data_dir)
+
+
+def test_has_pages_missing_dir(tmp_path):
+    assert not has_pages(str(tmp_path / "yok"))
+
+
+def test_validate_ok():
+    assert validate_new_page_name("  Notlarım ", ["Baska"]) == ("Notlarım", None)
+
+
+def test_validate_requires_name():
+    assert validate_new_page_name("", [])[0] is None
+    assert validate_new_page_name("   ", [])[0] is None
+    assert validate_new_page_name(None, [])[0] is None
+
+
+def test_validate_only_illegal_chars():
+    name, err = validate_new_page_name("???", [])
+    assert name is None and err
+
+
+def test_validate_reserved():
+    assert validate_new_page_name("con", [])[0] is None
+
+
+def test_validate_duplicate_is_case_insensitive():
+    name, err = validate_new_page_name("NOTLAR", ["notlar"])
+    assert name is None and "zaten" in err
+
+
+def test_validate_sanitizes():
+    assert validate_new_page_name("a/b", [])[0] == "ab"

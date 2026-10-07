@@ -10,9 +10,10 @@ import os
 import tkinter as tk
 from tkinter import ttk, Menu, messagebox
 
-from ..storage.pages import list_pages, sanitize_page_name, is_reserved_name
+from ..storage.pages import list_pages, has_pages, sanitize_page_name, is_reserved_name
 from ..storage.backups import rename_backup_dir
 from ..storage.page_delete import archive_page
+from .name_dialog import NameDialog
 
 
 class PageMixin:
@@ -142,12 +143,27 @@ class PageMixin:
         self.text_area.focus_set()
         return "break"
 
+    def ask_page_name(self, title="Yeni Not", prompt="Yeni notun adı:",
+                      confirm_text="Oluştur", cancel_text="İptal"):
+        """Kullanicidan zorunlu bir not adi ister. Gecerli ad ya da (iptalde) None doner."""
+        dialog = NameDialog(
+            self.app, self.get_pages() if has_pages(self.DATA_DIR) else [],
+            title=title, prompt=prompt, confirm_text=confirm_text, cancel_text=cancel_text,
+            colors=(self.RENK_UST, self.RENK_ALT, self.YAZI_RENGI),
+            icon=getattr(self, "_icon_photo", None),
+        )
+        return dialog.show()
+
     def create_new_page(self, event=None):
-        pages = self.get_pages()
-        idx = 1
-        while f"Sayfa {idx}" in pages:
-            idx += 1
-        new_page = f"Sayfa {idx}"
+        new_page = self.ask_page_name()
+        if new_page is None:
+            return
+        try:
+            self._atomic_write(os.path.join(self.DATA_DIR, f"{new_page}.txt"), "")
+        except Exception:
+            self.logger.exception(f"Yeni not olusturulamadi: {new_page}")
+            self.show_temp_message("Not oluşturulamadı")
+            return
         self.switch_to_page(new_page)
 
     def switch_to_page(self, new_page):
@@ -187,11 +203,26 @@ class PageMixin:
         if not onay:
             return
 
+        page_to_delete = self.current_page
+        remaining_pages = [p for p in self.get_pages() if p != page_to_delete]
+
+        # Son not siliniyorsa yerine gecen yeni notun adi ONCE sorulur; vazgecilirse
+        # hicbir sey silinmez.
+        replacement = None
+        if not remaining_pages:
+            replacement = self.ask_page_name(
+                title="Son Not Siliniyor",
+                prompt="Yerine açılacak yeni notun adı:",
+                confirm_text="Sil ve Oluştur",
+                cancel_text="Vazgeç",
+            )
+            if replacement is None:
+                return
+
         if self._save_job:
             self.app.after_cancel(self._save_job)
             self._save_job = None
 
-        page_to_delete = self.current_page
         self.save_notes(page_to_delete)
 
         try:
@@ -201,8 +232,7 @@ class PageMixin:
             self.show_temp_message("Silme başarısız")
             return
 
-        remaining_pages = [p for p in self.get_pages() if p != page_to_delete]
-        next_page = remaining_pages[0] if remaining_pages else "Sayfa 1"
+        next_page = replacement or remaining_pages[0]
 
         self.current_page = next_page
         self.page_var.set(next_page)

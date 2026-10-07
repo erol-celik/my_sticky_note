@@ -17,6 +17,26 @@ def data_dir(tmp_path):
     return str(d)
 
 
+@pytest.fixture(autouse=True)
+def name_answers(monkeypatch):
+    """Zorunlu isim penceresini (modal, testi bloklar) taklit eder. Liste
+    bossa 'Sayfa 1' doner; testler siradaki yanitlari (ya da iptal icin None)
+    listeye ekleyebilir. Cagrilari `name_answers.calls` kaydeder."""
+    from sticky_note_app.app import StickyNoteApp
+
+    class Answers(list):
+        calls = 0
+
+    answers = Answers()
+
+    def fake_ask(self, *args, **kwargs):
+        answers.calls += 1
+        return answers.pop(0) if answers else "Sayfa 1"
+
+    monkeypatch.setattr(StickyNoteApp, "ask_page_name", fake_ask)
+    return answers
+
+
 def make_app(base_dir, attempts=4):
     """StickyNoteApp olusturur. Bu makinede Tk baslatmasi (init.tcl okuma)
     nadiren ve rastgele basarisiz olabiliyor; ayni islem duz bir donguyle 300

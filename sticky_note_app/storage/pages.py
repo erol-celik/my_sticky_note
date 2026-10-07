@@ -16,18 +16,28 @@ MAX_PAGE_NAME_LENGTH = 80
 DEFAULT_PAGE = "Sayfa 1"
 
 
-def list_pages(data_dir):
-    """DATA_DIR kokundeki *.txt dosyalarinin (uzantisiz) sirali listesi.
-    Hic sayfa yoksa varsayilan sayfa adi doner; ama baska sayfalar varken
-    kullanicinin sildigi/arsivledigi 'Sayfa 1' hayalet olarak geri eklenmez."""
+def _page_names(data_dir):
     if not os.path.isdir(data_dir):
-        return [DEFAULT_PAGE]
+        return []
     pages = []
     for fname in os.listdir(data_dir):
         stem, ext = os.path.splitext(fname)
         if ext == ".txt" and os.path.isfile(os.path.join(data_dir, fname)):
             pages.append(stem)
-    return sorted(pages) or [DEFAULT_PAGE]
+    return sorted(pages)
+
+
+def has_pages(data_dir):
+    """Diskte en az bir not var mi? Yoksa uygulama kullanicidan ilk notun
+    adini ister (hazir 'Sayfa 1' dayatilmaz)."""
+    return bool(_page_names(data_dir))
+
+
+def list_pages(data_dir):
+    """DATA_DIR kokundeki *.txt dosyalarinin (uzantisiz) sirali listesi.
+    Hic sayfa yoksa varsayilan sayfa adi doner; ama baska sayfalar varken
+    kullanicinin sildigi/arsivledigi 'Sayfa 1' hayalet olarak geri eklenmez."""
+    return _page_names(data_dir) or [DEFAULT_PAGE]
 
 
 def sanitize_page_name(raw_name):
@@ -43,3 +53,20 @@ def sanitize_page_name(raw_name):
 
 def is_reserved_name(name):
     return name.upper() in WINDOWS_RESERVED_NAMES
+
+
+def validate_new_page_name(raw_name, existing_pages):
+    """Yeni not adi dogrulamasi. (temiz_ad, None) ya da (None, hata_mesaji)
+    doner. Windows dosya sistemi buyuk/kucuk harfe duyarsiz oldugu icin
+    'Notlar' ile 'notlar' ayni sayilir."""
+    raw = (raw_name or "").strip()
+    if not raw:
+        return None, "Bir isim girmelisiniz"
+    name = sanitize_page_name(raw)
+    if not name:
+        return None, "Geçerli karakter yok (harf, rakam, boşluk, _ ve - kullanın)"
+    if is_reserved_name(name):
+        return None, "Bu isim kullanılamaz"
+    if name.casefold() in {p.casefold() for p in existing_pages}:
+        return None, "Bu isimde bir not zaten var"
+    return name, None

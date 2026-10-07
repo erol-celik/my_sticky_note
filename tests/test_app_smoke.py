@@ -41,8 +41,9 @@ def test_save_does_not_grow_trailing_newlines(app):
     assert _read(_page_path(app)) == "a"
 
 
-def test_create_and_switch_pages_keeps_content(app):
+def test_create_and_switch_pages_keeps_content(app, name_answers):
     app.text_area.insert("1.0", "birinci")
+    name_answers.append("Sayfa 2")
     app.create_new_page()
     assert app.current_page == "Sayfa 2"
     app.text_area.insert("1.0", "ikinci")
@@ -70,8 +71,9 @@ def test_rename_case_only_change_is_allowed(app):
     assert "notlar.txt" not in os.listdir(app.DATA_DIR)
 
 
-def test_rename_to_existing_is_rejected(app):
-    app.create_new_page()  # Sayfa 2
+def test_rename_to_existing_is_rejected(app, name_answers):
+    name_answers.append("Sayfa 2")
+    app.create_new_page()
     app.save_notes()
     app.page_var.set("Sayfa 1")
     app.rename_current_page()
@@ -84,11 +86,12 @@ def test_rename_reserved_name_is_rejected(app):
     assert app.current_page == "Sayfa 1"
 
 
-def test_delete_page_archives_and_does_not_resurrect(app, monkeypatch):
+def test_delete_page_archives_and_does_not_resurrect(app, monkeypatch, name_answers):
     from sticky_note_app.ui import page_mixin
     monkeypatch.setattr(page_mixin.messagebox, "askyesno", lambda *a, **k: True)
     app.text_area.insert("1.0", "sil beni")
-    app.create_new_page()  # Sayfa 2
+    name_answers.append("Sayfa 2")
+    app.create_new_page()
     app.text_area.insert("1.0", "kalsin")
     app.save_notes()
     app.switch_to_page("Sayfa 1")
@@ -99,13 +102,78 @@ def test_delete_page_archives_and_does_not_resurrect(app, monkeypatch):
     assert len(archived) == 1
 
 
-def test_deleting_last_page_leaves_fresh_empty_page(app, monkeypatch):
+def test_deleting_last_page_asks_for_replacement_name(app, monkeypatch, name_answers):
     from sticky_note_app.ui import page_mixin
     monkeypatch.setattr(page_mixin.messagebox, "askyesno", lambda *a, **k: True)
     app.text_area.insert("1.0", "tek sayfa")
+    name_answers.append("Yeni Defter")
+    app.delete_current_page()
+    assert app.current_page == "Yeni Defter"
+    assert app.text_area.get("1.0", "end-1c") == ""
+    assert app.get_pages() == ["Yeni Defter"]
+
+
+def test_deleting_last_page_cancelled_name_deletes_nothing(app, monkeypatch, name_answers):
+    from sticky_note_app.ui import page_mixin
+    monkeypatch.setattr(page_mixin.messagebox, "askyesno", lambda *a, **k: True)
+    app.text_area.insert("1.0", "kalmali")
+    app.save_notes()
+    name_answers.append(None)
     app.delete_current_page()
     assert app.current_page == "Sayfa 1"
-    assert app.text_area.get("1.0", "end-1c") == ""
+    assert _read(_page_path(app)) == "kalmali"
+    assert not os.path.exists(os.path.join(app.DATA_DIR, "_deleted_pages"))
+
+
+def test_cancelled_new_page_creates_nothing(app, name_answers):
+    name_answers.append(None)
+    app.create_new_page()
+    assert app.current_page == "Sayfa 1"
+    assert app.get_pages() == ["Sayfa 1"]
+
+
+def test_new_page_is_named_by_user_and_created_on_disk(app, name_answers):
+    name_answers.append("Market Listesi")
+    app.create_new_page()
+    assert app.current_page == "Market Listesi"
+    assert os.path.exists(_page_path(app, "Market Listesi"))
+
+
+def test_first_launch_asks_for_a_name_instead_of_sayfa_1(tmp_path, no_global_hotkeys, name_answers):
+    from conftest import make_app
+    name_answers.append("Günlük")
+    a = make_app(tmp_path)
+    try:
+        assert name_answers.calls == 1
+        assert a.current_page == "Günlük"
+        assert os.listdir(a.DATA_DIR).count("Günlük.txt") == 1
+        assert "Sayfa 1.txt" not in os.listdir(a.DATA_DIR)
+        assert a.get_pages() == ["Günlük"]
+    finally:
+        a.app.destroy()
+
+
+def test_first_launch_cancel_quits_without_creating_files(tmp_path, no_global_hotkeys, name_answers):
+    from conftest import make_app
+    name_answers.append(None)
+    a = make_app(tmp_path)
+    assert a.aborted
+    a.run()  # mainloop'a girmeden donmeli
+    assert not [f for f in os.listdir(a.DATA_DIR) if f.endswith(".txt")]
+
+
+def test_existing_notes_do_not_trigger_first_launch_prompt(tmp_path, no_global_hotkeys, name_answers):
+    from conftest import make_app
+    data = tmp_path / "my_sticky_data"
+    data.mkdir()
+    (data / "Eski Not.txt").write_text("var", encoding="utf-8")
+    a = make_app(tmp_path)
+    try:
+        assert name_answers.calls == 0
+        assert a.current_page == "Eski Not"
+        assert a.text_area.get("1.0", "end-1c") == "var"
+    finally:
+        a.app.destroy()
 
 
 def test_image_roundtrip(app):

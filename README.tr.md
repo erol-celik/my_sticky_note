@@ -4,7 +4,7 @@ Python ve Tkinter ile gelistirilmis, her zaman en ustte kalabilen, hafif bir Win
 
 ## Ozellikler
 
-- Her biri kendi duz metin dosyasina kaydedilen birden fazla not ("sayfa")
+- Her biri kendi duz metin dosyasina kaydedilen birden fazla not ("sayfa"); her yeni nota isim vermek zorunludur (ilk acilista da hazir "Sayfa 1" yerine isim sorulur)
 - Uygulamayi her yerden gosterip gizlemek icin genel klavye kisayolu (`Alt+"`)
 - Not icine dogrudan resim yapistirma ve yonetme
 - Vurgulamali, ileri/geri gezinmeli not ici arama
