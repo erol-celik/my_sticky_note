@@ -10,26 +10,28 @@ A lightweight, always-on-top desktop sticky-notes app for Windows, built with Py
 - In-note search with match highlighting and next/prev navigation
 - Automatic saving with periodic backups and safe (atomic) file writes
 - Page rename/delete with soft-delete (archived, not immediately erased)
-- Remembers window position, size, last opened page, and zoom level
+- Remembers window position, size, last opened page, and zoom level (an off-screen saved position is pulled back into view)
+- Single-instance: launching the app again brings the running window to the front instead of opening a second one that could overwrite your notes
+- Smart autosave: only saves when the text actually changes (not on arrow keys or modifiers)
+- Links are highlighted correctly even after inline images, and trailing punctuation is not part of the link (Ctrl+Click opens it)
 - Packaged as a single standalone `.exe` via PyInstaller (no Python install required to run it)
 
 ## Requirements
 
 - Python 3.12+ (only needed to run from source; the packaged `.exe` needs nothing)
 - Windows (the app uses Windows-specific APIs for the global hotkey and clipboard image support)
-- Third-party packages used by the code:
+- Third-party packages used by the code (listed in `requirements.txt`):
   - [`Pillow`](https://pypi.org/project/Pillow/) (image handling)
   - [`keyboard`](https://pypi.org/project/keyboard/) (global hotkey)
-  - [`pyinstaller`](https://pypi.org/project/pyinstaller/) (only for building the `.exe`)
-
-> Note: this repository does not currently ship a `requirements.txt` / `pyproject.toml`. Install the packages above manually until one is added.
+- Development only (`requirements-dev.txt`): `pytest` and [`pyinstaller`](https://pypi.org/project/pyinstaller/) (for building the `.exe`)
 
 ## Installation
 
 ```bash
 git clone <this-repo-url>
 cd my_sticky_note
-pip install pillow keyboard pyinstaller
+pip install -r requirements.txt        # to run the app
+pip install -r requirements-dev.txt    # to run the tests / build the exe
 ```
 
 ## Usage
@@ -44,6 +46,22 @@ Press `Alt+"` at any time to show or hide the note window.
 
 Notes and images are stored under a `my_sticky_data/` folder that is created next to the script (or next to the `.exe` when packaged), so your data always travels with the app.
 
+### Running the tests
+
+```bash
+python -m pytest
+```
+
+The GUI tests create the real app in a temporary folder, so they never touch your own `my_sticky_data/`.
+
+### Regenerating the logo
+
+```bash
+python tools/make_icon.py
+```
+
+This redraws `assets/icon.png` and `assets/icon.ico` with Pillow.
+
 ### Building the standalone executable
 
 ```bash
@@ -57,12 +75,15 @@ The resulting executable is written to `dist/my_sticky_note.exe`.
 ```
 my_sticky_note.py          Entry point
 my_sticky_note.spec        PyInstaller build spec
+assets/                    Logo (icon.png, icon.ico)
+tools/make_icon.py         Logo generator
+tests/                     pytest suite
 sticky_note_app/
   app.py                   Main application class
-  config.py                Colors/appearance constants
+  config.py                Colors/appearance constants, resource_path()
   logging_setup.py         Rotating file logger setup
-  platform_win/            Windows-specific integrations (clipboard)
-  storage/                 Page/settings/backup/image persistence
+  platform_win/            Windows-specific integrations (clipboard, single instance, screen metrics)
+  storage/                 Page/settings/backup/image/link logic (Tk-free, unit-tested)
   ui/                      Tkinter UI mixins (window, pages, text editor, images, search, hotkeys)
 ```
 

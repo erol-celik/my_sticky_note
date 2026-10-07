@@ -5,7 +5,7 @@ a = Analysis(
     ['my_sticky_note.py'],
     pathex=[],
     binaries=[],
-    datas=[],
+    datas=[('assets/icon.png', 'assets'), ('assets/icon.ico', 'assets')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
@@ -35,4 +35,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    icon='assets/icon.ico',
 )

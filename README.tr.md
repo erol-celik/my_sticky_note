@@ -10,26 +10,28 @@ Python ve Tkinter ile gelistirilmis, her zaman en ustte kalabilen, hafif bir Win
 - Vurgulamali, ileri/geri gezinmeli not ici arama
 - Otomatik kaydetme, periyodik yedekleme ve guvenli (atomic) dosya yazma
 - Sayfa yeniden adlandirma/silme (silme islemi anlik degil, arsivleme seklinde)
-- Pencere konumu, boyutu, son acik sayfa ve yakinlastirma (zoom) seviyesini hatirlama
+- Pencere konumu, boyutu, son acik sayfa ve yakinlastirma (zoom) seviyesini hatirlama (ekran disinda kalan konum gorunur bolgeye geri cekilir)
+- Tek ornek: uygulama tekrar acilirsa ikinci bir pencere (ve notlarin ustune yazilmasi riski) yerine calisan pencere one getirilir
+- Akilli otomatik kaydetme: yalnizca metin gercekten degistiginde kaydeder (ok tuslari/degistirici tuslar kaydetmez)
+- Baglantilar resimlerden sonra da dogru vurgulanir, sondaki noktalama baglantiya dahil edilmez (Ctrl+Tikla ile acilir)
 - PyInstaller ile tek dosyalik bagimsiz `.exe` olarak paketlenebilir (calistirmak icin Python kurulumu gerekmez)
 
 ## Gereksinimler
 
 - Python 3.12+ (yalnizca kaynak koddan calistirmak icin gerekli; paketlenmis `.exe` icin gerekmez)
 - Windows (uygulama genel kisayol ve pano/resim destegi icin Windows'a ozgu API'ler kullanir)
-- Kod tarafindan kullanilan ucuncu parti paketler:
+- Kod tarafindan kullanilan ucuncu parti paketler (`requirements.txt` icinde):
   - [`Pillow`](https://pypi.org/project/Pillow/) (resim isleme)
   - [`keyboard`](https://pypi.org/project/keyboard/) (genel klavye kisayolu)
-  - [`pyinstaller`](https://pypi.org/project/pyinstaller/) (yalnizca `.exe` derlemek icin)
-
-> Not: bu depoda su an bir `requirements.txt` / `pyproject.toml` bulunmuyor. Bu dosya eklenene kadar yukaridaki paketleri elle kurun.
+- Yalnizca gelistirme icin (`requirements-dev.txt`): `pytest` ve [`pyinstaller`](https://pypi.org/project/pyinstaller/) (`.exe` derlemek icin)
 
 ## Kurulum
 
 ```bash
 git clone <bu-deponun-url'si>
 cd my_sticky_note
-pip install pillow keyboard pyinstaller
+pip install -r requirements.txt        # uygulamayi calistirmak icin
+pip install -r requirements-dev.txt    # test calistirmak / exe derlemek icin
 ```
 
 ## Kullanim
@@ -44,6 +46,22 @@ Not penceresini gostermek/gizlemek icin istediginiz an `Alt+"` tusuna basin.
 
 Notlar ve resimler, script'in (veya paketlendiginde `.exe`'nin) yaninda olusturulan `my_sticky_data/` klasoru altinda saklanir; boylece verileriniz her zaman uygulamayla birlikte tasinir.
 
+### Testleri calistirma
+
+```bash
+python -m pytest
+```
+
+Arayuz testleri uygulamayi gecici bir klasorde calistirir; kendi `my_sticky_data/` klasorunuze asla dokunmaz.
+
+### Logoyu yeniden uretme
+
+```bash
+python tools/make_icon.py
+```
+
+`assets/icon.png` ve `assets/icon.ico` dosyalarini Pillow ile yeniden cizer.
+
 ### Bagimsiz calistirilabilir dosya (exe) olusturma
 
 ```bash
@@ -57,12 +75,15 @@ Olusan calistirilabilir dosya `dist/my_sticky_note.exe` konumuna yazilir.
 ```
 my_sticky_note.py          Giris noktasi
 my_sticky_note.spec        PyInstaller derleme dosyasi
+assets/                    Logo (icon.png, icon.ico)
+tools/make_icon.py         Logo uretici
+tests/                     pytest testleri
 sticky_note_app/
   app.py                   Ana uygulama sinifi
-  config.py                Renk/gorunum sabitleri
+  config.py                Renk/gorunum sabitleri, resource_path()
   logging_setup.py         Donen (rotating) dosya loglama ayari
-  platform_win/            Windows'a ozgu entegrasyonlar (pano)
-  storage/                 Sayfa/ayar/yedek/resim kalicilik islemleri
+  platform_win/            Windows'a ozgu entegrasyonlar (pano, tek ornek, ekran olculeri)
+  storage/                 Sayfa/ayar/yedek/resim/baglanti mantigi (Tk'den bagimsiz, birim testli)
   ui/                      Tkinter arayuz mixin'leri (pencere, sayfalar, metin editoru, resimler, arama, kisayollar)
 ```
 
