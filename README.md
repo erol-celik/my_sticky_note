@@ -73,6 +73,12 @@ pyinstaller my_sticky_note.spec
 
 The resulting executable is written to `dist/my_sticky_note.exe`.
 
+To put a shortcut on the desktop (its icon comes from the standalone `assets/icon.ico`, not from inside the exe, so Explorer never shows a blank icon):
+
+```bash
+python tools/make_shortcut.py
+```
+
 ## Project structure
 
 ```

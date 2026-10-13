@@ -73,6 +73,12 @@ pyinstaller my_sticky_note.spec
 
 Olusan calistirilabilir dosya `dist/my_sticky_note.exe` konumuna yazilir.
 
+Masaustune kisayol koymak icin (ikonu exe'nin icinden degil, bagimsiz `assets/icon.ico` dosyasindan okunur; boylece Explorer bos ikon gostermez):
+
+```bash
+python tools/make_shortcut.py
+```
+
 ## Proje yapisi
 
 ```
