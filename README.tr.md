@@ -1,101 +1,107 @@
 # My Sticky Note
 
-Python ve Tkinter ile gelistirilmis, her zaman en ustte kalabilen, hafif bir Windows masaustu yapiskan not uygulamasi.
+[English](README.md) · **Türkçe**
 
-## Ozellikler
+Python ve Tkinter ile geliştirilmiş, her zaman en üstte kalabilen, hafif bir Windows masaüstü yapışkan not uygulaması.
 
-- Her biri kendi duz metin dosyasina kaydedilen birden fazla not ("sayfa"); her yeni nota isim vermek zorunludur (ilk acilista da hazir "Sayfa 1" yerine isim sorulur)
-- Uygulamayi her yerden gosterip gizlemek icin genel klavye kisayolu (varsayilan `Alt+"`, menuden degistirilebilir)
-- Sistem tepsisi simgesi; kapatma dugmesi pencereyi tepsiye gizler, "Cikis" kapatir; istege bagli "Windows ile baslat"
-- Not icine dogrudan resim yapistirma ve yonetme
-- Not ici arama (`Ctrl+F`) ve tum notlarda arama (`Ctrl+Shift+F`)
-- Otomatik kaydetme (yalnizca metin gercekten degisince), periyodik yedekleme ve guvenli (atomic) dosya yazma
-- Bir notun eski surumlerini geri yukleme ve silinen notlari geri getirme (hicbir sey kalici silinmez)
-- Bir not baska bir programda duzenlenirse bunu fark eder, sessizce ustune yazmaz
-- Notu resimleriyle birlikte bir klasore disa aktarma ve baska bilgisayarda ice aktarma (zip/bulut yok)
-- Notlari son degistirilene gore ya da alfabetik siralama; `Ctrl+N` ile yeni not
-- Pencere konumu, boyutu, son acik sayfa ve yakinlastirma (zoom) seviyesini hatirlama (ekran disinda kalan konum gorunur bolgeye geri cekilir)
-- Tek ornek: uygulama tekrar acilirsa ikinci bir pencere (ve notlarin ustune yazilmasi riski) yerine calisan pencere one getirilir
-- Baglantilar resimlerden sonra da dogru vurgulanir, sondaki noktalama baglantiya dahil edilmez (Ctrl+Tikla ile acilir)
-- PyInstaller ile tek dosyalik bagimsiz `.exe` olarak paketlenebilir (calistirmak icin Python kurulumu gerekmez)
+![Örnek yapılacaklar listesiyle not penceresi](docs/images/note.png)
+
+## Özellikler
+
+- Her biri kendi düz metin dosyasına kaydedilen birden fazla not ("sayfa"); her yeni nota isim vermek zorunludur (ilk açılışta da hazır "Sayfa 1" yerine isim sorulur)
+- Pencereyi her yerden gösterip gizleyen genel klavye kısayolu (varsayılan `Alt+"`, menüden değiştirilebilir)
+- Sistem tepsisi simgesi; kapatma düğmesi pencereyi tepsiye gizler, "Çıkış" kapatır; isteğe bağlı "Windows ile başlat"
+- Not içine doğrudan resim yapıştırma ve yönetme
+- Not içinde arama (`Ctrl+F`) ve bütün notlarda arama (`Ctrl+Shift+F`)
+- Otomatik kaydetme (yalnızca metin gerçekten değişince), düzenli yedekleme ve güvenli (atomik) dosya yazma
+- Bir notun eski sürümlerini geri yükleme ve silinen notları geri getirme (hiçbir şey kalıcı silinmez)
+- Bir not başka bir programda düzenlenirse bunu fark eder, sessizce üstüne yazmaz
+- Notu resimleriyle birlikte bir klasöre dışa aktarma ve başka bilgisayarda içe aktarma (zip ya da bulut yok)
+- Notları son değiştirilene göre ya da alfabetik sıralama; `Ctrl+N` ile yeni not
+- Pencere konumunu, boyutunu, son açık sayfayı ve yakınlaştırmayı hatırlama (ekran dışında kalan pencere görünür alana geri çekilir)
+- Tek örnek: uygulama yeniden açılırsa ikinci bir pencere (ve notların üstüne yazma riski) yerine çalışan pencere öne gelir
+- Bağlantılar resimlerden sonra da doğru vurgulanır, sondaki noktalama bağlantıya katılmaz (Ctrl+Tıkla ile açılır)
+- PyInstaller ile tek dosyalık `.exe` olarak paketlenebilir (çalıştırmak için Python gerekmez)
 
 ## Gereksinimler
 
-- Python 3.12+ (yalnizca kaynak koddan calistirmak icin gerekli; paketlenmis `.exe` icin gerekmez)
-- Windows (uygulama genel kisayol ve pano/resim destegi icin Windows'a ozgu API'ler kullanir)
-- Kod tarafindan kullanilan ucuncu parti paketler (`requirements.txt` icinde):
-  - [`Pillow`](https://pypi.org/project/Pillow/) (resim isleme)
+- Python 3.12+ (yalnızca kaynak koddan çalıştırmak için; paketlenmiş `.exe` için gerekmez)
+- Windows (genel kısayol ve panodan resim alma için Windows'a özgü API'ler kullanılır)
+- Kullanılan üçüncü taraf paketler (`requirements.txt` içinde):
+  - [`Pillow`](https://pypi.org/project/Pillow/) (resim işleme)
   - [`pystray`](https://pypi.org/project/pystray/) (sistem tepsisi simgesi)
-- Yalnizca gelistirme icin (`requirements-dev.txt`): `pytest` ve [`pyinstaller`](https://pypi.org/project/pyinstaller/) (`.exe` derlemek icin)
+- Yalnızca geliştirme için (`requirements-dev.txt`): `pytest` ve [`pyinstaller`](https://pypi.org/project/pyinstaller/) (`.exe` derlemek için)
 
 ## Kurulum
 
 ```bash
-git clone <bu-deponun-url'si>
+git clone https://github.com/erol-celik/my_sticky_note.git
 cd my_sticky_note
-pip install -r requirements.txt        # uygulamayi calistirmak icin
-pip install -r requirements-dev.txt    # test calistirmak / exe derlemek icin
+pip install -r requirements.txt        # uygulamayı çalıştırmak için
+pip install -r requirements-dev.txt    # testler ve exe derlemek için
 ```
 
-## Kullanim
+## Kullanım
 
-Kaynak koddan calistirmak icin:
+Kaynak koddan çalıştırmak için:
 
 ```bash
 python my_sticky_note.py
 ```
 
-Not penceresini gostermek/gizlemek icin istediginiz an `Alt+"` (ya da ☰ menusunden sectiginiz kisayol) tusuna basin. Yeni not, geri yukleme, tum notlarda arama, disa/ice aktarma, siralama, kisayol ve otomatik baslatma gibi her sey sag ustteki **☰ menusunde**.
+Not penceresini göstermek ya da gizlemek için istediğin an `Alt+"` (ya da ☰ menüsünden seçtiğin kısayol) tuşuna bas. Yeni not, geri yükleme, bütün notlarda arama, dışa ve içe aktarma, sıralama, kısayol ve otomatik başlatma sağ üstteki **☰ menüsünde**.
 
-Notlar ve resimler, script'in (veya paketlendiginde `.exe`'nin) yaninda olusturulan `my_sticky_data/` klasoru altinda saklanir; boylece verileriniz her zaman uygulamayla birlikte tasinir.
+Notlar ve resimler, betiğin (paketlendiğinde `.exe` dosyasının) yanında oluşan `my_sticky_data/` klasöründe durur; böylece verilerin her zaman uygulamayla birlikte taşınır.
 
-### Testleri calistirma
+### Testleri çalıştırma
 
 ```bash
 python -m pytest
 ```
 
-Arayuz testleri uygulamayi gecici bir klasorde calistirir; kendi `my_sticky_data/` klasorunuze asla dokunmaz.
+Arayüz testleri uygulamayı geçici bir klasörde çalıştırır; kendi `my_sticky_data/` klasörüne dokunmaz.
 
-### Logoyu yeniden uretme
+### Logoyu yeniden üretme
 
 ```bash
 python tools/make_icon.py
 ```
 
-`assets/icon.png` ve `assets/icon.ico` dosyalarini Pillow ile yeniden cizer.
+`assets/icon.png` ve `assets/icon.ico` dosyalarını Pillow ile yeniden çizer.
 
-### Bagimsiz calistirilabilir dosya (exe) olusturma
+### Tek dosyalık exe derleme
 
 ```bash
 pyinstaller my_sticky_note.spec
 ```
 
-Olusan calistirilabilir dosya `dist/my_sticky_note.exe` konumuna yazilir.
+Sonuç `dist/my_sticky_note.exe` konumuna yazılır.
 
-Masaustune kisayol koymak icin (ikonu exe'nin icinden degil, bagimsiz `assets/icon.ico` dosyasindan okunur; boylece Explorer bos ikon gostermez):
+Masaüstüne kısayol koymak için (simge exe'nin içinden değil `assets/icon.ico` dosyasından okunur; böylece Explorer boş simge göstermez):
 
 ```bash
 python tools/make_shortcut.py
 ```
 
-## Proje yapisi
+## Proje yapısı
 
 ```
-my_sticky_note.py          Giris noktasi
-my_sticky_note.spec        PyInstaller derleme dosyasi
+my_sticky_note.py          Giriş noktası
+my_sticky_note.spec        PyInstaller derleme dosyası
 assets/                    Logo (icon.png, icon.ico)
-tools/make_icon.py         Logo uretici
+tools/make_icon.py         Logo üretici
+tools/make_shortcut.py     Masaüstü kısayolu oluşturucu
+CHANGELOG.md               Sürüm geçmişi
 tests/                     pytest testleri
 sticky_note_app/
-  app.py                   Ana uygulama sinifi
-  config.py                Renk/gorunum sabitleri, resource_path()
-  logging_setup.py         Donen (rotating) dosya loglama ayari
-  platform_win/            Windows'a ozgu entegrasyonlar (pano, kisayol, otomatik baslatma, tek ornek, ekran olculeri)
-  storage/                 Sayfa/ayar/yedek/resim/baglanti mantigi (Tk'den bagimsiz, birim testli)
-  ui/                      Tkinter arayuz mixin'leri (pencere, sayfalar, metin editoru, resimler, arama, kisayollar, menu, tepsi) ve diyaloglar
+  app.py                   Ana uygulama sınıfı
+  config.py                Renk ve görünüm sabitleri, resource_path()
+  logging_setup.py         Dönen dosya günlüğü ayarı
+  platform_win/            Windows'a özgü parçalar (pano, kısayol, otomatik başlatma, tek örnek, ekran ölçüleri)
+  storage/                 Sayfa, ayar, yedek, resim ve bağlantı mantığı (Tk'den bağımsız, birim testli)
+  ui/                      Tkinter arayüzü (pencere, sayfalar, metin editörü, resimler, arama, kısayollar, menü, tepsi) ve diyaloglar
 ```
 
 ## Lisans
 
-Bu depoda su an bir lisans dosyasi bulunmuyor. Bir lisans eklenmedigi surece tum haklar yazara aittir.
+Tüm hakları saklıdır.

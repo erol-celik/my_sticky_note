@@ -1,6 +1,10 @@
 # My Sticky Note
 
-A lightweight, always-on-top desktop sticky-notes app for Windows, built with Python and Tkinter.
+**English** · [Türkçe](README.tr.md)
+
+A lightweight, always-on-top desktop sticky-notes app for Windows, built with Python and Tkinter. The interface is in Turkish.
+
+![Note window with a sample to-do list](docs/images/note.png)
 
 ## Features
 
@@ -31,7 +35,7 @@ A lightweight, always-on-top desktop sticky-notes app for Windows, built with Py
 ## Installation
 
 ```bash
-git clone <this-repo-url>
+git clone https://github.com/erol-celik/my_sticky_note.git
 cd my_sticky_note
 pip install -r requirements.txt        # to run the app
 pip install -r requirements-dev.txt    # to run the tests / build the exe
@@ -86,6 +90,8 @@ my_sticky_note.py          Entry point
 my_sticky_note.spec        PyInstaller build spec
 assets/                    Logo (icon.png, icon.ico)
 tools/make_icon.py         Logo generator
+tools/make_shortcut.py     Desktop shortcut creator
+CHANGELOG.md               Version history
 tests/                     pytest suite
 sticky_note_app/
   app.py                   Main application class
@@ -98,4 +104,4 @@ sticky_note_app/
 
 ## License
 
-No license file is currently included in this repository. All rights are reserved by the author unless a license is added.
+All rights reserved.
