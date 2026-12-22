@@ -21,7 +21,7 @@ A lightweight, always-on-top desktop sticky-notes app for Windows, built with Py
 - Remembers window position, size, last opened page, and zoom level (an off-screen saved position is pulled back into view)
 - Single-instance: launching the app again brings the running window to the front instead of opening a second one that could overwrite your notes
 - Links are highlighted correctly even after inline images, and trailing punctuation is not part of the link (Ctrl+Click opens it)
-- Packaged as a single standalone `.exe` via PyInstaller (no Python install required to run it)
+- Can be packaged as a single standalone `.exe` with PyInstaller (no Python needed to run it)
 
 ## Requirements
 
