@@ -33,6 +33,8 @@ class NotesMixin:
             self._disk_mtime = None
 
     def load_notes(self):
+        self._unreadable_page = None
+        self.text_area.config(state="normal")
         self.text_area.delete("1.0", "end")
         self.global_images.clear()
         self.image_info.clear()
@@ -52,6 +54,11 @@ class NotesMixin:
         except Exception:
             self.logger.exception(f"Sayfa okunamadi: {self.current_page}")
             self.show_temp_message("Sayfa okunamadı!")
+            # Dosya diskte oldugu gibi kalsin: bos ekran uzerine kaydedilmez, yazi da
+            # yazilamaz (yazilan metin kaydedilemeyip kaybolurdu).
+            self._unreadable_page = self.current_page
+            self.text_area.edit_modified(False)
+            self.text_area.config(state="disabled")
             return
 
         for segment in parse_segments(content):
@@ -92,6 +99,8 @@ class NotesMixin:
 
     def save_notes(self, target_page=None):
         page_to_save = target_page if target_page else self.current_page
+        if page_to_save == getattr(self, "_unreadable_page", None) or getattr(self, "_conflict_open", False):
+            return
         file_path = self._page_path(page_to_save)
         content = self._serialize_widget()
 
@@ -99,6 +108,8 @@ class NotesMixin:
         if (getattr(self, "_disk_page", None) == page_to_save
                 and content == self._disk_raw and os.path.exists(file_path)):
             return
+
+        self._keep_external_version(page_to_save, file_path)
 
         # Yeterince zaman gectiyse (varsayilan 5 dk), uzerine yazmadan ONCE
         # mevcut halini "_backups/" altina yedekler. Bu adim basarisiz olsa
@@ -116,6 +127,23 @@ class NotesMixin:
             return
         if page_to_save == self.current_page:
             self._remember_disk_state(page_to_save, content)
+
+    def _keep_external_version(self, page, file_path):
+        """Not, son okumadan sonra baska bir programda degistiyse uzerine yazmadan once
+        o surumu yedekler (2 saniyelik denetim henuz calismamis olabilir)."""
+        if getattr(self, "_disk_page", None) != page:
+            return
+        try:
+            if os.path.getmtime(file_path) == self._disk_mtime:
+                return
+            with open(file_path, "r", encoding="utf-8") as f:
+                disk = f.read()
+            if disk != self._disk_raw:
+                snapshot_text(self.DATA_DIR, page, disk)
+        except FileNotFoundError:
+            pass
+        except Exception:
+            self.logger.exception(f"Dis surum yedeklenemedi: {page}")
 
     def auto_save_and_highlight(self):
         self._save_job = None
@@ -156,14 +184,19 @@ class NotesMixin:
             self.show_temp_message("Not dışarıdan değişmişti, yenilendi")
             return
 
-        use_disk = messagebox.askyesno(
-            "Not Başka Yerde Değişti",
-            f"'{self.current_page}' notu başka bir programda değiştirilmiş, "
-            "sizde de kaydedilmemiş değişiklikler var.\n\n"
-            "Evet: diskteki sürüm yüklensin (sizinkiler yedeklenir)\n"
-            "Hayır: sizinki kalsın (diskteki sürüm yedeklenir)",
-            parent=self.app,
-        )
+        # Pencere acikken Tk dongusu calisir; bekleyen otomatik kayit diskteki surumu ezmesin.
+        self._conflict_open = True
+        try:
+            use_disk = messagebox.askyesno(
+                "Not Başka Yerde Değişti",
+                f"'{self.current_page}' notu başka bir programda değiştirilmiş, "
+                "sizde de kaydedilmemiş değişiklikler var.\n\n"
+                "Evet: diskteki sürüm yüklensin (sizinkiler yedeklenir)\n"
+                "Hayır: sizinki kalsın (diskteki sürüm yedeklenir)",
+                parent=self.app,
+            )
+        finally:
+            self._conflict_open = False
         try:
             if use_disk:
                 snapshot_text(self.DATA_DIR, self.current_page, local)

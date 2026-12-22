@@ -20,6 +20,9 @@ NON_EDITING_KEYSYMS = frozenset({
 })
 
 
+IMAGE_MARK = "\ufffc"  # metin icindeki gorselin yerini tutar
+
+
 class TextEditorMixin:
     def setup_text_area(self):
         self.text_area = tk.Text(
@@ -144,6 +147,13 @@ class TextEditorMixin:
             return
         self.schedule_save()
 
+    def _text_with_images(self, start, end):
+        """`get` gorselleri atlar ama Tk indeksleri sayar; burada her gorsel bir karakterdir."""
+        return "".join(
+            IMAGE_MARK if kind == "image" else value
+            for kind, value, _ in self.text_area.dump(start, end, text=True, image=True)
+        )
+
     def on_ctrl_backspace(self, event):
         try:
             if self.text_area.tag_ranges(tk.SEL):
@@ -151,7 +161,8 @@ class TextEditorMixin:
             else:
                 insert_pos = self.text_area.index(tk.INSERT)
                 line_start = self.text_area.index(f"{insert_pos} linestart")
-                text_before = self.text_area.get(line_start, insert_pos)
+                # Kelime silme gorselde durur; hemen onceki gorsel tek basina silinir.
+                text_before = self._text_with_images(line_start, insert_pos).rsplit(IMAGE_MARK, 1)[-1]
 
                 if not text_before:
                     if self.text_area.compare(insert_pos, ">", "1.0"):
@@ -180,7 +191,7 @@ class TextEditorMixin:
             else:
                 insert_pos = self.text_area.index(tk.INSERT)
                 line_end = self.text_area.index(f"{insert_pos} lineend")
-                text_after = self.text_area.get(insert_pos, line_end)
+                text_after = self._text_with_images(insert_pos, line_end).split(IMAGE_MARK, 1)[0]
 
                 if not text_after:
                     if self.text_area.compare(insert_pos, "<", "end-1c"):

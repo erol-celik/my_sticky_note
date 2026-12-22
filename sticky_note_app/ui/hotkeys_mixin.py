@@ -51,6 +51,8 @@ class HotkeysMixin:
             pass
         except Exception:
             self.logger.exception("Istek islenirken hata")
+        if getattr(self, "_closed", False):
+            return  # "Cikis" istegi pencereyi yok etti
         try:
             guard = getattr(self, "instance_guard", None)
             if guard is not None and guard.consume_show_request():

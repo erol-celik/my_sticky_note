@@ -62,7 +62,8 @@ class ImageMixin:
 
         photo = self._make_photo(img, base_width, base_height, scale)
 
-        insert_pos = at_index if at_index else self.text_area.index(tk.INSERT)
+        # Somut indekse cevrilir: "end-1c" gorsel eklenince kayar ve etiket gorseli iskalar.
+        insert_pos = self.text_area.index(at_index or tk.INSERT)
         img_name = self.text_area.image_create(insert_pos, image=photo)
         self.global_images[img_name] = photo
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.1
+
+### Fixed
+- A note that cannot be read (locked or not UTF-8) was overwritten with an empty file.
+- Edits made to a note in another program could be lost while the conflict question was open, or if you typed before the change was noticed.
+- Right click, preview, zoom and the cut warning did not work on images after a note was reopened.
+- `Ctrl+Backspace` and `Ctrl+Delete` removed wrong characters next to an image.
+- Quitting from the tray logged an error.
+
 ## 1.1.0
 
 ### New

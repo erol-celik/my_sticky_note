@@ -154,4 +154,5 @@ class WindowMixin:
         self.shutdown_tray()
         self.save_notes()
         self.save_current_settings()
+        self._closed = True
         self.app.destroy()
